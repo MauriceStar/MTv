@@ -2270,8 +2270,9 @@ private boolean matchesAny(String value,String... terms){
         if(webContainer.getParent()==null)content.addView(webContainer,Math.min(3,content.getChildCount()),new LinearLayout.LayoutParams(-1,0,1));
         webContainer.setVisibility(View.VISIBLE);mtvWebView.setVisibility(View.VISIBLE);mtvWebView.setFocusable(true);mtvWebView.setFocusableInTouchMode(true);
         mtvWebView.bringToFront();mtvWebView.requestFocus();
+        mtvWebView.onResume();mtvWebView.resumeTimers();
         if(mtvWebView.getUrl()==null||!mtvWebView.getUrl().equals(url))mtvWebView.loadUrl(url);
-        setWebSectionFullscreen(true);
+        setWebSectionCompactLayout();
     }
     private void showWebCustomView(View view,WebChromeClient.CustomViewCallback callback){
         if(webCustomView!=null){if(callback!=null)callback.onCustomViewHidden();return;}
@@ -2303,11 +2304,31 @@ private boolean matchesAny(String value,String... terms){
         applyImmersiveMode();
         if(fullscreen&&mtvWebView!=null)mtvWebView.post(()->{if(webSectionFullscreen&&mtvWebView!=null)mtvWebView.requestFocus();});
     }
+    private void setWebSectionCompactLayout(){
+        webSectionFullscreen=false;
+        if(sidebarShell!=null)sidebarShell.setVisibility(View.VISIBLE);
+        if(sidebarScroll!=null)sidebarScroll.setVisibility(View.VISIBLE);
+        if(sidebar!=null)sidebar.setVisibility(View.VISIBLE);
+        if(content!=null){content.setPadding(dp(25),dp(18),dp(25),dp(14));for(int i=0;i<content.getChildCount();i++){View child=content.getChildAt(i);child.setVisibility(child==webContainer?View.VISIBLE:View.GONE);}}
+        if(webContainer!=null)webContainer.setVisibility(View.VISIBLE);
+        if(root!=null)root.setBackgroundColor(BG);
+        applyImmersiveMode();
+        if(mtvWebView!=null)mtvWebView.post(()->{if(!destroyed&&isWebSection(section)&&mtvWebView!=null)mtvWebView.requestFocus();});
+    }
     private void hideMtvWebView(){
-        setWebSectionFullscreen(false);
-        activeWebUrl="";
-        if(mtvWebView!=null){mtvWebView.setVisibility(View.GONE);}if(webContainer!=null){webContainer.setVisibility(View.GONE);if(webContainer.getParent()==content)content.removeView(webContainer);}
+        if(webCustomView!=null)hideWebCustomView();
+        webSectionFullscreen=false;activeWebUrl="";
+        if(sidebarShell!=null)sidebarShell.setVisibility(View.VISIBLE);
+        if(sidebarScroll!=null)sidebarScroll.setVisibility(View.VISIBLE);
+        if(sidebar!=null)sidebar.setVisibility(View.VISIBLE);
+        if(content!=null){content.setPadding(dp(25),dp(18),dp(25),dp(14));for(int i=0;i<content.getChildCount();i++){View child=content.getChildAt(i);if(child!=webContainer)child.setVisibility(View.VISIBLE);}}
+        if(mtvWebView!=null){
+            try{mtvWebView.stopLoading();mtvWebView.onPause();mtvWebView.pauseTimers();mtvWebView.loadUrl("about:blank");if(mtvWebView.getParent() instanceof ViewGroup)((ViewGroup)mtvWebView.getParent()).removeView(mtvWebView);mtvWebView.destroy();}catch(Exception error){android.util.Log.w("MTv-WebView","Unable to release WebView",error);}
+            mtvWebView=null;
+        }
+        if(webContainer!=null){if(webContainer.getParent()==content)content.removeView(webContainer);webContainer.removeAllViews();webContainer=null;}
         chipScroll.setVisibility(View.VISIBLE);status.setVisibility(View.GONE);catalogScroll.setVisibility(View.VISIBLE);if(playerArea!=null)playerArea.setVisibility(View.VISIBLE);
+        root.setBackgroundColor(BG);applyImmersiveMode();
     }
     private void showMtvPlaylistDialog(){if(!consumeAdultSettingsAccess()){runAdultSettingsAction(()->showMtvPlaylistDialog());return;}
         EditText url=field("URL de playlist M3U autorisée pour MTV");
@@ -2742,7 +2763,7 @@ private boolean matchesAny(String value,String... terms){
         try{com.bumptech.glide.Glide.get(this).clearMemory();}catch(Exception ignored){}
     }
     @Override protected void onStart(){super.onStart();if(resumePlaybackOnStart&&player!=null){resumePlaybackOnStart=false;player.play();}if(playbackSaveRunnable!=null)mainHandler.postDelayed(playbackSaveRunnable,15000L);}
-    @Override protected void onStop(){super.onStop();if(playbackSaveRunnable!=null)mainHandler.removeCallbacks(playbackSaveRunnable);if(player!=null){resumePlaybackOnStart=player.isPlaying();savePlaybackPosition();player.pause();}}
+    @Override protected void onStop(){super.onStop();if(playbackSaveRunnable!=null)mainHandler.removeCallbacks(playbackSaveRunnable);if(isWebSection(section)){if(webCustomView!=null)hideWebCustomView();navigateTo("ACCUEIL");}if(player!=null){resumePlaybackOnStart=player.isPlaying();savePlaybackPosition();player.pause();}}
     @Override protected void onDestroy(){
         destroyed=true;catalogRequestId++;m3uLoadRequestId++;m3uCatalogLoading=false;progressiveCategoryScanGeneration++;pendingProgressiveCategorySection="";mtvPlaylistRequestId++;epgRequestId++;if(pendingSearch!=null)mainHandler.removeCallbacks(pendingSearch);
         if(webCustomView!=null)hideWebCustomView();
