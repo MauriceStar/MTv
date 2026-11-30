@@ -1432,7 +1432,7 @@ private boolean matchesAny(String value,String... terms){
                 if(!location.optBoolean("success",false))throw new IOException("IP geolocation unavailable");
                 double lat=location.optDouble("latitude",Double.NaN),lon=location.optDouble("longitude",Double.NaN);
                 if(Double.isNaN(lat)||Double.isNaN(lon))throw new IOException("Missing coordinates");
-                String city=location.optString("city","").trim();
+                String city=location.optString("city","").trim();if(city.length()>16)city=city.substring(0,15)+"…";
                 String query="https://api.open-meteo.com/v1/forecast?latitude="+lat+"&longitude="+lon+"&current=temperature_2m,weather_code&timezone=auto";
                 forecast=(HttpURLConnection)new URL(query).openConnection();
                 forecast.setConnectTimeout(4500);forecast.setReadTimeout(4500);forecast.setRequestProperty("Accept","application/json");
@@ -1453,7 +1453,7 @@ private boolean matchesAny(String value,String... terms){
         LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,dp(48));params.bottomMargin=dp(9);list.addView(strip,params);
         TextView date=text("",11,Color.WHITE,true);strip.addView(date,new LinearLayout.LayoutParams(0,-1,1f));
         TextView weather=text(homeWeatherCachedText,10,0xFFFFC66A,true);weather.setGravity(Gravity.CENTER_VERTICAL|Gravity.RIGHT);weather.setMaxLines(1);weather.setSingleLine(true);strip.addView(weather,new LinearLayout.LayoutParams(-2,-1));
-        Runnable clock=()->{if(!date.isAttachedToWindow())return;date.setText(new SimpleDateFormat("EEEE d MMMM • HH:mm",Locale.getDefault()).format(new Date()));mainHandler.postDelayed(()->{if(date.isAttachedToWindow())clockTick(date);},60000L);};
+        Runnable clock=()->{if(!date.isAttachedToWindow())return;date.setText(new SimpleDateFormat("EEEE d MMMM • HH:mm",Locale.FRENCH).format(new Date()));mainHandler.postDelayed(()->{if(date.isAttachedToWindow())clockTick(date);},60000L);};
         clockTick(date);
         strip.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
             public void onViewAttachedToWindow(View view){clockTick(date);refreshHomeWeather(weather);}
@@ -1885,7 +1885,7 @@ private boolean matchesAny(String value,String... terms){
         String v=((e.name==null?"":e.name)+" "+(e.group==null?"":e.group)).toLowerCase(Locale.ROOT);
         return v.contains("anime")||v.contains("animation")||v.contains("cartoon");
     }
-    private boolean isRadioEntry(MediaEntry e){if(e==null)return false;String v=((e.name==null?"":e.name)+" "+(e.group==null?"":e.group)+" "+(e.tvgId==null?"":e.tvgId)+" "+(e.genre==null?"":e.genre)).toLowerCase(Locale.ROOT);String u=e.url==null?"":e.url.toLowerCase(Locale.ROOT);if(matchesAny(v,"radio","radios","webradio","web radio","radio station","radio station","radio fm","radio am","audio only"))return true;return u.matches(".*\\.(mp3|aac|ogg|opus|m4a|flac|wav)(\\?.*)?$");}
+    private boolean isRadioEntry(MediaEntry e){if(e==null)return false;String name=e.name==null?"":e.name.toLowerCase(Locale.ROOT);String group=e.group==null?"":e.group.toLowerCase(Locale.ROOT);String meta=(e.tvgId==null?"":e.tvgId)+" "+(e.genre==null?"":e.genre);String u=e.url==null?"":e.url.toLowerCase(Locale.ROOT);boolean radioGroup=matchesAny(group,"radio","radios","webradio","web radio","audio only");boolean radioMetadata=matchesAny(meta,"radio","webradio","web radio");boolean audioUrl=u.matches(".*\\.(mp3|aac|ogg|opus|m4a|flac|wav)(\\?.*)?$");boolean radioName=(name.startsWith("radio ")||name.startsWith("radio-")||name.startsWith("radio_"))&&!matchesAny(name,"radio tv","radio television","radio canada télé","radio canada tele");return radioGroup||radioMetadata||audioUrl||radioName;}
     private boolean isMusicEntry(MediaEntry e){if(e==null||isRadioEntry(e))return false;String v=((e.name==null?"":e.name)+" "+(e.group==null?"":e.group)).toLowerCase(Locale.ROOT);String[] keys={"music","musique","mtv","trace","mezzo","mcm","vevo","concert","hits","clip"};for(String k:keys)if(v.contains(k))return true;return false;}
     private boolean isNewsEntry(MediaEntry e){String v=((e.name==null?"":e.name)+" "+(e.group==null?"":e.group)).toLowerCase(Locale.ROOT);String[] keys={"news","info","information","actualité","actualite","journal","france 24","bfm","cnews","lci","euronews","al jazeera","bbc","cnn"};for(String k:keys)if(v.contains(k))return true;return false;}
     // Diagnostic reseau sans journaliser l'URL complete (les URLs Xtream peuvent contenir des identifiants).
