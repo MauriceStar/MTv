@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -132,6 +133,28 @@ final class CatalogRecyclerAdapter extends RecyclerView.Adapter<CatalogRecyclerA
             v.setBackground(bg);
             ((TextView)v).setTextColor(focused?Color.BLACK:accent);
         });
+        holder.root.setOnKeyListener((v,keyCode,event)->{
+            if(event.getAction()!=KeyEvent.ACTION_DOWN)return false;
+            int position=holder.getAdapterPosition();
+            if(position==RecyclerView.NO_POSITION)return false;
+            if(keyCode==KeyEvent.KEYCODE_DPAD_CENTER||keyCode==KeyEvent.KEYCODE_ENTER){v.performClick();return true;}
+            if(keyCode==KeyEvent.KEYCODE_DPAD_DOWN){holder.favorite.requestFocus();return true;}
+            if(keyCode==KeyEvent.KEYCODE_DPAD_LEFT&&position%2==1)return focusCardAt(holder,position-1);
+            if(keyCode==KeyEvent.KEYCODE_DPAD_RIGHT&&position%2==0&&position+1<items.size())return focusCardAt(holder,position+1);
+            if(keyCode==KeyEvent.KEYCODE_DPAD_UP&&position>=2)return focusCardAt(holder,position-2);
+            return false;
+        });
+        holder.favorite.setOnKeyListener((v,keyCode,event)->{
+            if(event.getAction()!=KeyEvent.ACTION_DOWN)return false;
+            int position=holder.getAdapterPosition();
+            if(position==RecyclerView.NO_POSITION)return false;
+            if(keyCode==KeyEvent.KEYCODE_DPAD_CENTER||keyCode==KeyEvent.KEYCODE_ENTER){v.performClick();return true;}
+            if(keyCode==KeyEvent.KEYCODE_DPAD_UP){holder.root.requestFocus();return true;}
+            if(keyCode==KeyEvent.KEYCODE_DPAD_LEFT&&position%2==1)return focusCardAt(holder,position-1);
+            if(keyCode==KeyEvent.KEYCODE_DPAD_RIGHT&&position%2==0&&position+1<items.size())return focusCardAt(holder,position+1);
+            if(keyCode==KeyEvent.KEYCODE_DPAD_DOWN&&position+2<items.size())return focusCardAt(holder,position+2);
+            return false;
+        });
         holder.root.setOnClickListener(v->{if(entryAction!=null&&entry!=null)entryAction.onEntry(entry);});
         holder.favorite.setOnClickListener(v->{
             if(favoriteAction!=null&&entry!=null){
@@ -148,6 +171,19 @@ final class CatalogRecyclerAdapter extends RecyclerView.Adapter<CatalogRecyclerA
         } else {
             Glide.with(context).clear(holder.artwork);
         }
+    }
+
+    private boolean focusCardAt(Holder source,int targetPosition){
+        if(targetPosition<0||targetPosition>=items.size())return false;
+        android.view.ViewParent parent=source.itemView.getParent();
+        if(!(parent instanceof RecyclerView))return false;
+        RecyclerView recycler=(RecyclerView)parent;
+        recycler.scrollToPosition(targetPosition);
+        recycler.post(()->{
+            RecyclerView.ViewHolder target=recycler.findViewHolderForAdapterPosition(targetPosition);
+            if(target instanceof Holder)target.itemView.requestFocus();
+        });
+        return true;
     }
 
     void setFavoriteStateProvider(FavoriteStateProvider provider){favoriteStateProvider=provider;}
