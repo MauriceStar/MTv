@@ -1353,8 +1353,9 @@ private boolean matchesAny(String value,String... terms){
             if(active.getType()!=android.net.ConnectivityManager.TYPE_WIFI)return -1;
             android.net.wifi.WifiManager wifi=(android.net.wifi.WifiManager)getApplicationContext().getSystemService(WIFI_SERVICE);
             android.net.wifi.WifiInfo info=wifi==null?null:wifi.getConnectionInfo();
-            int rssi=info==null?android.net.wifi.WifiInfo.INVALID_RSSI:info.getRssi();
-            if(rssi==android.net.wifi.WifiInfo.INVALID_RSSI)return -1;
+            if(info==null)return -1;
+            int rssi=info.getRssi();
+            if(rssi<=-127||rssi>0)return -1;
             return Math.max(0,Math.min(100,(rssi+100)*2));
         }catch(Exception ignored){return -1;}
     }
