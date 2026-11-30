@@ -513,6 +513,11 @@ private String[] progressiveSearchTokens=new String[0];
     private View activeCatalogSurface(){return catalogContainer==null?catalogScroll:catalogContainer;}
     private void showLinearCatalog(){if(catalogScroll!=null)catalogScroll.setVisibility(View.VISIBLE);if(catalogRecycler!=null)catalogRecycler.setVisibility(View.GONE);if(catalogEmpty!=null)catalogEmpty.setVisibility(View.GONE);}
     private void showVirtualCatalog(){if(catalogScroll!=null)catalogScroll.setVisibility(View.GONE);if(catalogRecycler!=null)catalogRecycler.setVisibility(View.VISIBLE);if(catalogEmpty!=null)catalogEmpty.setVisibility(catalogAdapter!=null&&catalogAdapter.getItemCount()>0?View.GONE:View.VISIBLE);}
+    private void showCatalogLoading(){
+        if(catalogScroll!=null)catalogScroll.setVisibility(View.GONE);
+        if(catalogRecycler!=null)catalogRecycler.setVisibility(View.GONE);
+        if(catalogEmpty!=null){catalogEmpty.setText("Chargement des chaînes…");catalogEmpty.setVisibility(View.VISIBLE);}
+    }
     private void focusFirstCatalogItem(){
         if(catalogRecycler!=null&&catalogRecycler.getVisibility()==View.VISIBLE&&catalogAdapter!=null&&catalogAdapter.getItemCount()>0){
             catalogRecycler.scrollToPosition(0);
@@ -1623,7 +1628,7 @@ private boolean matchesAny(String value,String... terms){
         if(section.equals("GUIDE TV")){catalogRequestId++;showLinearCatalog();renderEpgGuide();return;}
         String query=search==null?"":search.getText().toString().trim().toLowerCase(Locale.ROOT);
         if(section.equals("ACCUEIL")&&query.isEmpty()){catalogRequestId++;showLinearCatalog();renderHome();return;}
-        showVirtualCatalog();
+        showCatalogLoading();
         if(!query.isEmpty())requestDatabaseSearch(query);else{databaseSearchRequestId++;databaseSearchQuery="";databaseSearchResults.clear();}
         final int request=++catalogRequestId;
         final String sectionSnapshot=section;
@@ -1697,6 +1702,7 @@ private boolean matchesAny(String value,String... terms){
             postUi(()->{
                 if(request!=catalogRequestId||!sectionSnapshot.equals(section))return;
                 catalogAdapter.submit(result);
+                if(catalogRecycler!=null)catalogRecycler.setVisibility(result.isEmpty()?View.GONE:View.VISIBLE);
                 renderedCatalogItems=result.size();
                 renderedCatalogKeys.clear();
                 if(catalogEmpty!=null){
