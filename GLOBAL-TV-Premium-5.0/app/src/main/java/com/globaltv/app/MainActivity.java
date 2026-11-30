@@ -1343,37 +1343,65 @@ private boolean matchesAny(String value,String... terms){
             return info!=null&&info.isConnected();
         }catch(Exception ignored){return false;}
     }
+    private int getWifiSignalPercent(){
+        try{
+            android.net.ConnectivityManager manager=(android.net.ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
+            android.net.NetworkInfo active=manager==null?null:manager.getActiveNetworkInfo();
+            if(active==null||!active.isConnected())return -2;
+            if(active.getType()!=android.net.ConnectivityManager.TYPE_WIFI)return -1;
+            android.net.wifi.WifiManager wifi=(android.net.wifi.WifiManager)getApplicationContext().getSystemService(WIFI_SERVICE);
+            android.net.wifi.WifiInfo info=wifi==null?null:wifi.getConnectionInfo();
+            int rssi=info==null?android.net.wifi.WifiInfo.INVALID_RSSI:info.getRssi();
+            if(rssi==android.net.wifi.WifiInfo.INVALID_RSSI)return -1;
+            return Math.max(0,Math.min(100,(rssi+100)*2));
+        }catch(Exception ignored){return -1;}
+    }
+    private String networkQualityLabel(int percent){
+        if(percent>=80)return "EXCELLENTE";
+        if(percent>=60)return "TRÈS BONNE";
+        if(percent>=40)return "BONNE";
+        if(percent>=20)return "FAIBLE";
+        return "TRÈS FAIBLE";
+    }
+    private int networkQualityColor(int percent,int accent){
+        if(percent>=60)return 0xFF54D889;
+        if(percent>=40)return 0xFFFFD34E;
+        if(percent>=20)return 0xFFFF983D;
+        return 0xFFFF5555;
+    }
     private void addSignalMeter(LinearLayout panel,int accent){
-        boolean connected=isNetworkConnected();
-        LinearLayout meter=row();meter.setGravity(Gravity.CENTER);panel.addView(meter,new LinearLayout.LayoutParams(-1,dp(54)));
+        LinearLayout meter=row();meter.setGravity(Gravity.CENTER);panel.addView(meter,new LinearLayout.LayoutParams(-1,dp(48)));
         ArrayList<View> bars=new ArrayList<>();
-        for(int i=0;i<7;i++){
+        for(int i=0;i<5;i++){
             View bar=new View(this);
-            GradientDrawable shape=bg(connected?accent:0xFF65717D,4);
-            bar.setBackground(shape);
-            LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(dp(6),dp(8+i*2));
-            params.leftMargin=dp(2);params.rightMargin=dp(2);
+            LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(dp(7),dp(9+i*5));
+            params.leftMargin=dp(3);params.rightMargin=dp(3);
+            params.gravity=Gravity.CENTER_VERTICAL;
             meter.addView(bar,params);bars.add(bar);
         }
-        TextView label=text(connected?"RÉSEAU DISPONIBLE":"HORS LIGNE",8,connected?accent:0xFF9AA4AE,true);
-        label.setGravity(Gravity.CENTER);label.setLetterSpacing(0.07f);
-        LinearLayout.LayoutParams labelParams=new LinearLayout.LayoutParams(-1,dp(20));labelParams.topMargin=dp(3);panel.addView(label,labelParams);
-        ValueAnimator animation=ValueAnimator.ofFloat(0f,1f);animation.setDuration(1050L);animation.setRepeatCount(ValueAnimator.INFINITE);animation.setRepeatMode(ValueAnimator.RESTART);
-        animation.addUpdateListener(value->{
-            float phase=(Float)value.getAnimatedValue();
-            for(int i=0;i<bars.size();i++){
-                float wave=(float)((Math.sin((phase*Math.PI*2)+(i*0.82))+1d)*0.5d);
-                int height=connected?dp(8)+(int)(wave*dp(34)):dp(5)+(int)(wave*dp(3));
-                View bar=bars.get(i);LinearLayout.LayoutParams params=(LinearLayout.LayoutParams)bar.getLayoutParams();
-                if(params.height!=height){params.height=height;bar.setLayoutParams(params);}
-                bar.setAlpha(connected?0.65f+wave*0.35f:0.45f);
+        TextView label=text("MESURE DU RÉSEAU…",8,0xFF9AA4AE,true);
+        label.setGravity(Gravity.CENTER);label.setLetterSpacing(0.04f);
+        LinearLayout.LayoutParams labelParams=new LinearLayout.LayoutParams(-1,dp(22));panel.addView(label,labelParams);
+        Runnable refresh= new Runnable(){
+            @Override public void run(){
+                if(!panel.isAttachedToWindow())return;
+                boolean connected=isNetworkConnected();
+                int percent=getWifiSignalPercent();
+                int filled=percent>=0?Math.max(1,Math.min(5,(percent+19)/20)):0;
+                int color=percent>=0?networkQualityColor(percent,accent):connected?0xFF8794A5:0xFF65717D;
+                for(int i=0;i<bars.size();i++)bars.get(i).setBackground(bg(i<filled?color:0xFF344052,4));
+                if(!connected)label.setText("HORS LIGNE");
+                else if(percent>=0)label.setText("WI-FI • "+networkQualityLabel(percent)+" • "+percent+"%");
+                else label.setText("CONNECTÉ • SIGNAL NON MESURÉ");
+                label.setTextColor(percent>=0?color:connected?0xFFB7C3D4:0xFF9AA4AE);
+                mainHandler.postDelayed(this,10000L);
             }
-        });
+        };
         panel.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
-            public void onViewAttachedToWindow(View view){if(!animation.isStarted())animation.start();}
-            public void onViewDetachedFromWindow(View view){animation.cancel();}
+            public void onViewAttachedToWindow(View view){mainHandler.removeCallbacks(refresh);refresh.run();}
+            public void onViewDetachedFromWindow(View view){mainHandler.removeCallbacks(refresh);}
         });
-        if(panel.isAttachedToWindow())animation.start();
+        if(panel.isAttachedToWindow())refresh.run();
     }
     private void renderHome(){
         showLinearCatalog();list.removeAllViews();homeRailFocusCards.clear();
