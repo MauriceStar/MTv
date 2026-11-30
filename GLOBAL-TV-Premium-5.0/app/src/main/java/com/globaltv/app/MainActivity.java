@@ -140,9 +140,9 @@ private String[] progressiveSearchTokens=new String[0];
     private void addHomeRail(String title,List<MediaEntry> entries,int accent){
         if(entries==null||entries.isEmpty())return;
         TextView heading=text(title,12,accent,true);
-        heading.setId(View.generateViewId());heading.setLetterSpacing(0.07f);heading.setFocusable(true);
+        heading.setId(View.generateViewId());heading.setLetterSpacing(0.07f);heading.setFocusable(false);
         heading.setPadding(dp(2),dp(5),dp(2),dp(3));
-        if(!homeRailFocusCards.isEmpty())for(View previous:homeRailFocusCards)previous.setNextFocusDownId(heading.getId());
+        ArrayList<View> previousSectionCards=new ArrayList<>(homeRailFocusCards);
         LinearLayout.LayoutParams headingParams=new LinearLayout.LayoutParams(-1,dp(35));headingParams.topMargin=dp(8);
         list.addView(heading,headingParams);
         HorizontalScrollView scroller=new HorizontalScrollView(this);scroller.setHorizontalScrollBarEnabled(false);scroller.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -152,7 +152,7 @@ private String[] progressiveSearchTokens=new String[0];
             if(entry==null||count>=8)continue;
             LinearLayout card=column();card.setId(View.generateViewId());card.setGravity(Gravity.CENTER_HORIZONTAL);
             card.setPadding(dp(7),dp(7),dp(7),dp(6));card.setBackground(bg(PANEL,11));card.setFocusable(true);card.setClickable(true);
-            if(previous==null){heading.setNextFocusDownId(card.getId());card.setNextFocusUpId(heading.getId());}
+            if(previous==null){if(!previousSectionCards.isEmpty())card.setNextFocusUpId(previousSectionCards.get(0).getId());}
             else{previous.setNextFocusRightId(card.getId());card.setNextFocusLeftId(previous.getId());}
             LinearLayout.LayoutParams cardParams=new LinearLayout.LayoutParams(dp(148),dp(142));cardParams.rightMargin=dp(9);rail.addView(card,cardParams);
             ImageView artwork=new ImageView(this);artwork.setScaleType(ImageView.ScaleType.FIT_CENTER);artwork.setBackground(bg(CARD,7));
@@ -165,25 +165,27 @@ private String[] progressiveSearchTokens=new String[0];
             card.setOnClickListener(v->openContent(entry));
             currentCards.add(card);previous=card;count++;
         }
+        if(!previousSectionCards.isEmpty()&&!currentCards.isEmpty())for(View previousCard:previousSectionCards)previousCard.setNextFocusDownId(currentCards.get(0).getId());
         homeRailFocusCards.clear();homeRailFocusCards.addAll(currentCards);
     }
 
     private void addHomeWorldRegions(int accent){
         TextView heading=text("EXPLORER LES CHAÎNES DU MONDE",12,accent,true);
-        heading.setId(View.generateViewId());heading.setFocusable(true);heading.setLetterSpacing(0.07f);
-        if(!homeRailFocusCards.isEmpty())for(View previous:homeRailFocusCards)previous.setNextFocusDownId(heading.getId());
+        heading.setId(View.generateViewId());heading.setFocusable(false);heading.setLetterSpacing(0.07f);
+        ArrayList<View> previousRegionCards=new ArrayList<>(homeRailFocusCards);
         LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,dp(34));hp.topMargin=dp(10);list.addView(heading,hp);
         HorizontalScrollView scroller=new HorizontalScrollView(this);scroller.setHorizontalScrollBarEnabled(false);LinearLayout regions=row();scroller.addView(regions);list.addView(scroller,new LinearLayout.LayoutParams(-1,dp(48)));
         String[] names={"Afrique","Europe","Asie","Amérique du Nord","Amérique du Sud","Océanie"};
         ArrayList<View> pills=new ArrayList<>();View previous=null;
         for(String region:names){
             TextView pill=text(region,11,Color.WHITE,true);pill.setId(View.generateViewId());pill.setGravity(Gravity.CENTER);pill.setPadding(dp(15),0,dp(15),0);pill.setBackground(bg(CARD,18));pill.setFocusable(true);pill.setClickable(true);
-            if(previous==null){heading.setNextFocusDownId(pill.getId());pill.setNextFocusUpId(heading.getId());}
+            if(previous==null){if(!previousRegionCards.isEmpty())pill.setNextFocusUpId(previousRegionCards.get(0).getId());}
             else{previous.setNextFocusRightId(pill.getId());pill.setNextFocusLeftId(previous.getId());}
             pill.setOnFocusChangeListener((v,focused)->{if(focused){GradientDrawable d=bg(accent,18);d.setStroke(dp(2),FOCUS_GOLD);v.setBackground(d);((TextView)v).setTextColor(Color.BLACK);}else{v.setBackground(bg(CARD,18));((TextView)v).setTextColor(Color.WHITE);}});
             pill.setOnClickListener(v->{navigateTo("TV EN DIRECT");activeFilter=region;updateChips();renderList();});
             LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-2,dp(38));pp.rightMargin=dp(8);regions.addView(pill,pp);pills.add(pill);previous=pill;
         }
+        if(!previousRegionCards.isEmpty()&&!pills.isEmpty())for(View previousCard:previousRegionCards)previousCard.setNextFocusDownId(pills.get(0).getId());
         homeRailFocusCards.clear();homeRailFocusCards.addAll(pills);
     }
 
@@ -1414,10 +1416,11 @@ private boolean matchesAny(String value,String... terms){
         LinearLayout signalPanel=column();signalPanel.setGravity(Gravity.CENTER);hero.addView(signalPanel,new LinearLayout.LayoutParams(dp(116),-1));
         addSignalMeter(signalPanel,0xFFFFB24A);
         if(search!=null)search.setNextFocusDownId(live.getId());
-        TextView categoryHeading=text("✨",18,CYAN,true);categoryHeading.setId(View.generateViewId());categoryHeading.setFocusable(true);categoryHeading.setLetterSpacing(0.1f);live.setNextFocusDownId(categoryHeading.getId());list.addView(categoryHeading,new LinearLayout.LayoutParams(-1,dp(34)));
+        TextView categoryHeading=text("✨",18,CYAN,true);categoryHeading.setId(View.generateViewId());categoryHeading.setFocusable(false);categoryHeading.setLetterSpacing(0.1f);list.addView(categoryHeading,new LinearLayout.LayoutParams(-1,dp(34)));
         HorizontalScrollView categoryScroll=new HorizontalScrollView(this);categoryScroll.setHorizontalScrollBarEnabled(false);categoryScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);LinearLayout categoryRow=row();categoryScroll.addView(categoryRow);list.addView(categoryScroll,new LinearLayout.LayoutParams(-1,dp(92)));
         String[][] quick=homeQuickCategories();int[] warm={0xFF68421B,0xFF78331E,0xFF925B20,0xFF4A2A18};View previous=null;int index=0;ArrayList<View> homeCategoryTiles=new ArrayList<>();
-        for(String[] item:quick){if(!getHomeCategories().contains(item[2]))continue;LinearLayout tile=column();tile.setId(View.generateViewId());tile.setGravity(Gravity.CENTER);tile.setPadding(dp(6),dp(5),dp(6),dp(4));GradientDrawable tileBg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{warm[index%warm.length],PANEL});tileBg.setCornerRadius(dp(11));tile.setBackground(tileBg);tile.setFocusable(true);tile.setClickable(true);if(previous==null){categoryHeading.setNextFocusDownId(tile.getId());tile.setNextFocusUpId(categoryHeading.getId());}else{previous.setNextFocusRightId(tile.getId());tile.setNextFocusLeftId(previous.getId());}LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(dp(105),dp(78));tp.rightMargin=dp(8);categoryRow.addView(tile,tp);TextView glyph=text(item[0],23,0xFF72B0FF,true);glyph.setGravity(Gravity.CENTER);tile.addView(glyph,new LinearLayout.LayoutParams(-1,dp(40)));TextView label=text(item[1],9,Color.WHITE,true);label.setGravity(Gravity.CENTER);label.setMaxLines(2);tile.addView(label,new LinearLayout.LayoutParams(-1,dp(28)));tile.setOnFocusChangeListener((v,focused)->{if(focused){GradientDrawable d=bg(0xFFFFB24A,11);d.setStroke(dp(2),0xFF56A0FF);v.setBackground(d);}else v.setBackground(tileBg);});tile.setOnClickListener(v->navigateTo(item[2]));homeCategoryTiles.add(tile);previous=tile;index++;}
+        for(String[] item:quick){if(!getHomeCategories().contains(item[2]))continue;LinearLayout tile=column();tile.setId(View.generateViewId());tile.setGravity(Gravity.CENTER);tile.setPadding(dp(6),dp(5),dp(6),dp(4));GradientDrawable tileBg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{warm[index%warm.length],PANEL});tileBg.setCornerRadius(dp(11));tile.setBackground(tileBg);tile.setFocusable(true);tile.setClickable(true);if(previous==null){tile.setNextFocusUpId(live.getId());}else{previous.setNextFocusRightId(tile.getId());tile.setNextFocusLeftId(previous.getId());}LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(dp(105),dp(78));tp.rightMargin=dp(8);categoryRow.addView(tile,tp);TextView glyph=text(item[0],23,0xFF72B0FF,true);glyph.setGravity(Gravity.CENTER);tile.addView(glyph,new LinearLayout.LayoutParams(-1,dp(40)));TextView label=text(item[1],9,Color.WHITE,true);label.setGravity(Gravity.CENTER);label.setMaxLines(2);tile.addView(label,new LinearLayout.LayoutParams(-1,dp(28)));tile.setOnFocusChangeListener((v,focused)->{if(focused){GradientDrawable d=bg(0xFFFFB24A,11);d.setStroke(dp(2),0xFF56A0FF);v.setBackground(d);}else v.setBackground(tileBg);});tile.setOnClickListener(v->navigateTo(item[2]));homeCategoryTiles.add(tile);previous=tile;index++;}
+        if(!homeCategoryTiles.isEmpty())live.setNextFocusDownId(homeCategoryTiles.get(0).getId());
         homeRailFocusCards.clear();homeRailFocusCards.addAll(homeCategoryTiles);
         ArrayList<MediaEntry> history=getHomeHistoryEntries(8);addHomeRail("REPRENDRE LA LECTURE",history,0xFFFFB24A);
         ArrayList<MediaEntry> favs=getHomeFavoriteEntries(8);addHomeRail("MES FAVORIS",favs,0xFF287BFF);
