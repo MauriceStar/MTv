@@ -135,24 +135,24 @@ final class CatalogRecyclerAdapter extends RecyclerView.Adapter<CatalogRecyclerA
         });
         holder.root.setOnKeyListener((v,keyCode,event)->{
             if(event.getAction()!=KeyEvent.ACTION_DOWN)return false;
-            int position=holder.getAdapterPosition();
-            if(position==RecyclerView.NO_POSITION)return false;
+            int adapterPosition=holder.getAdapterPosition();
+            if(adapterPosition==RecyclerView.NO_POSITION)return false;
             if(keyCode==KeyEvent.KEYCODE_DPAD_CENTER||keyCode==KeyEvent.KEYCODE_ENTER){v.performClick();return true;}
             if(keyCode==KeyEvent.KEYCODE_DPAD_DOWN){holder.favorite.requestFocus();return true;}
-            if(keyCode==KeyEvent.KEYCODE_DPAD_LEFT&&position%2==1)return focusCardAt(holder,position-1);
-            if(keyCode==KeyEvent.KEYCODE_DPAD_RIGHT&&position%2==0&&position+1<items.size())return focusCardAt(holder,position+1);
-            if(keyCode==KeyEvent.KEYCODE_DPAD_UP&&position>=2)return focusCardAt(holder,position-2);
+            if(keyCode==KeyEvent.KEYCODE_DPAD_LEFT&&adapterPosition%2==1)return focusCardAt(holder,adapterPosition-1);
+            if(keyCode==KeyEvent.KEYCODE_DPAD_RIGHT&&adapterPosition%2==0&&adapterPosition+1<items.size())return focusCardAt(holder,adapterPosition+1);
+            if(keyCode==KeyEvent.KEYCODE_DPAD_UP&&adapterPosition>=2)return focusCardAt(holder,adapterPosition-2);
             return false;
         });
         holder.favorite.setOnKeyListener((v,keyCode,event)->{
             if(event.getAction()!=KeyEvent.ACTION_DOWN)return false;
-            int position=holder.getAdapterPosition();
-            if(position==RecyclerView.NO_POSITION)return false;
+            int adapterPosition=holder.getAdapterPosition();
+            if(adapterPosition==RecyclerView.NO_POSITION)return false;
             if(keyCode==KeyEvent.KEYCODE_DPAD_CENTER||keyCode==KeyEvent.KEYCODE_ENTER){v.performClick();return true;}
             if(keyCode==KeyEvent.KEYCODE_DPAD_UP){holder.root.requestFocus();return true;}
-            if(keyCode==KeyEvent.KEYCODE_DPAD_LEFT&&position%2==1)return focusCardAt(holder,position-1);
-            if(keyCode==KeyEvent.KEYCODE_DPAD_RIGHT&&position%2==0&&position+1<items.size())return focusCardAt(holder,position+1);
-            if(keyCode==KeyEvent.KEYCODE_DPAD_DOWN&&position+2<items.size())return focusCardAt(holder,position+2);
+            if(keyCode==KeyEvent.KEYCODE_DPAD_LEFT&&adapterPosition%2==1)return focusCardAt(holder,adapterPosition-1);
+            if(keyCode==KeyEvent.KEYCODE_DPAD_RIGHT&&adapterPosition%2==0&&adapterPosition+1<items.size())return focusCardAt(holder,adapterPosition+1);
+            if(keyCode==KeyEvent.KEYCODE_DPAD_DOWN&&adapterPosition+2<items.size())return focusCardAt(holder,adapterPosition+2);
             return false;
         });
         holder.root.setOnClickListener(v->{if(entryAction!=null&&entry!=null)entryAction.onEntry(entry);});
