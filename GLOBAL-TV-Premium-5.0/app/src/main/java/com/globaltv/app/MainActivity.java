@@ -82,6 +82,7 @@ private String[] progressiveSearchTokens=new String[0];
     private volatile boolean homeWeatherFetchInFlight=false;
     private volatile long homeWeatherLastFetchAt=0L;
     private volatile String homeWeatherCachedText="Météo en chargement…";
+    private String lastRenderedCatalogKey="";
     private final Set<String> countedWatchUrls = new HashSet<>();
 
     private ArrayList<MediaEntry> getHomeHistoryEntries(int limit){
@@ -1457,7 +1458,7 @@ private boolean matchesAny(String value,String... terms){
         LinearLayout strip=row();strip.setGravity(Gravity.CENTER_VERTICAL);strip.setPadding(dp(13),dp(5),dp(13),dp(5));strip.setBackground(bg(PANEL,11));
         LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,dp(48));params.bottomMargin=dp(9);list.addView(strip,params);
         TextView date=text("",11,Color.WHITE,true);strip.addView(date,new LinearLayout.LayoutParams(0,-1,1f));
-        TextView weather=text(homeWeatherCachedText,10,0xFFFFC66A,true);weather.setGravity(Gravity.CENTER_VERTICAL|Gravity.RIGHT);weather.setMaxLines(1);weather.setSingleLine(true);strip.addView(weather,new LinearLayout.LayoutParams(-2,-1));
+        TextView weather=text(homeWeatherCachedText,14,0xFFFFC66A,true);weather.setGravity(Gravity.CENTER_VERTICAL|Gravity.RIGHT);weather.setMaxLines(1);weather.setSingleLine(true);strip.addView(weather,new LinearLayout.LayoutParams(-2,-1));
         Runnable clock=()->{if(!date.isAttachedToWindow())return;date.setText(new SimpleDateFormat("EEEE d MMMM • HH:mm",Locale.FRENCH).format(new Date()));mainHandler.postDelayed(()->{if(date.isAttachedToWindow())clockTick(date);},60000L);};
         clockTick(date);
         strip.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
@@ -1724,7 +1725,8 @@ private boolean matchesAny(String value,String... terms){
         if(section.equals("GUIDE TV")){catalogRequestId++;showLinearCatalog();renderEpgGuide();return;}
         String query=search==null?"":search.getText().toString().trim().toLowerCase(Locale.ROOT);
         if(section.equals("ACCUEIL")&&query.isEmpty()){catalogRequestId++;showLinearCatalog();renderHome();return;}
-        showCatalogLoading();
+        final String targetRenderKey=section+"\\u001F"+activeFilter+"\\u001F"+activeProfile+"\\u001F"+query;
+        if(!targetRenderKey.equals(lastRenderedCatalogKey)||catalogAdapter.getItemCount()==0)showCatalogLoading();else showVirtualCatalog();
         if(!query.isEmpty())requestDatabaseSearch(query);else{databaseSearchRequestId++;databaseSearchQuery="";databaseSearchResults.clear();}
         final int request=++catalogRequestId;
         final String sectionSnapshot=section;
@@ -1809,7 +1811,8 @@ private boolean matchesAny(String value,String... terms){
                     catalogEmpty.setText(sourceCount==0?"Aucun contenu chargé. Configure une source M3U ou Xtream dans Paramètres.":"Aucun résultat dans cette rubrique. Vérifie la source ou le filtre.");
                     catalogEmpty.setVisibility(result.isEmpty()?View.VISIBLE:View.GONE);
                 }
-                if(catalogRecycler!=null)catalogRecycler.scrollToPosition(0);
+                if(catalogRecycler!=null&&!targetRenderKey.equals(lastRenderedCatalogKey))catalogRecycler.scrollToPosition(0);
+                lastRenderedCatalogKey=targetRenderKey;
             });
         });
     }
@@ -2348,6 +2351,7 @@ private boolean matchesAny(String value,String... terms){
                 @Override public boolean onRenderProcessGone(WebView view,android.webkit.RenderProcessGoneDetail detail){
                     if(view==mtvWebView){
                         android.util.Log.e("MTv-WebView","Web renderer exited; isolating WebView to protect the app. crashed="+(detail!=null&&detail.didCrash()));
+                        if(webCustomView!=null)hideWebCustomView();
                         if(webContainer!=null&&webContainer.getParent()==content)content.removeView(webContainer);
                         mtvWebView=null;
                         if(webContainer!=null){webContainer.removeAllViews();webContainer=null;}
@@ -2387,7 +2391,7 @@ private boolean matchesAny(String value,String... terms){
         mtvWebView.bringToFront();mtvWebView.requestFocus();
         mtvWebView.onResume();mtvWebView.resumeTimers();
         if(mtvWebView.getUrl()==null||!mtvWebView.getUrl().equals(url))mtvWebView.loadUrl(url);
-        setWebSectionCompactLayout();
+        setWebSectionFullscreen(true);
     }
     private void showWebCustomView(View view,WebChromeClient.CustomViewCallback callback){
         if(webCustomView!=null){if(callback!=null)callback.onCustomViewHidden();return;}
