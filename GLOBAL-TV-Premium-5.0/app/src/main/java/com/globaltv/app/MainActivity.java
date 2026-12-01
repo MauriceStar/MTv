@@ -2077,7 +2077,7 @@ private boolean matchesAny(String value,String... terms){
             }
             activePlayer.addListener(new Player.Listener(){
                 @Override public void onPlaybackStateChanged(int state){
-                    if(state==Player.STATE_READY){MediaEntry playing=currentEntry;String readyUrl=playing==null?c.url:playing.url;transientRetryAttempts.remove(readyUrl);recordSuccessfulStream(readyUrl);if(playing!=null&&countedWatchUrls.add(readyUrl))recordManualWatch(playing);}
+                    if(state==Player.STATE_READY){MediaEntry playing=currentEntry;String readyUrl=playing==null?c.url:playing.url;recordSuccessfulStream(readyUrl);if(playing!=null&&countedWatchUrls.add(readyUrl))recordManualWatch(playing);}
                     else if(state==Player.STATE_ENDED){clearPlaybackPosition(currentEntry);}
                 }
                 @Override public void onPlayerError(androidx.media3.common.PlaybackException e){
