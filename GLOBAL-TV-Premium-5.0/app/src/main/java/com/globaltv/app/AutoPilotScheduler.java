@@ -15,8 +15,8 @@ import java.util.concurrent.TimeUnit;
 
 /** Owns the unique periodic and manual AutoPilot work requests. */
 public final class AutoPilotScheduler {
-    private static final String PERIODIC_WORK = "mtv_autopilot_source_monitor";
-    private static final String MANUAL_WORK = "mtv_autopilot_manual_source_check";
+    private static final String PERIODIC_WORK = "mtv_autopilot_health_scan";
+    private static final String MANUAL_WORK = "mtv_autopilot_manual_health_scan";
 
     private AutoPilotScheduler() { }
 
@@ -30,7 +30,6 @@ public final class AutoPilotScheduler {
             manager.cancelUniqueWork(PERIODIC_WORK);
             return;
         }
-
         Constraints constraints = new Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build();
@@ -39,11 +38,13 @@ public final class AutoPilotScheduler {
             AutoPilotWorker.class, intervalHours, TimeUnit.HOURS)
             .setConstraints(constraints)
             .build();
+        // UPDATE is important: changing Assisté/Automatique must update the existing interval.
         manager.enqueueUniquePeriodicWork(
-            PERIODIC_WORK, ExistingPeriodicWorkPolicy.KEEP, request);
+            PERIODIC_WORK, ExistingPeriodicWorkPolicy.UPDATE, request);
     }
 
     public static void runNow(Context context) {
+        Context app = context.getApplicationContext();
         Constraints constraints = new Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build();
@@ -51,8 +52,8 @@ public final class AutoPilotScheduler {
             .setInputData(new androidx.work.Data.Builder().putBoolean("manual_run", true).build())
             .setConstraints(constraints)
             .build();
-        WorkManager.getInstance(context.getApplicationContext())
-            .enqueueUniqueWork(MANUAL_WORK, ExistingWorkPolicy.KEEP, request);
+        WorkManager.getInstance(app).enqueueUniqueWork(
+            MANUAL_WORK, ExistingWorkPolicy.KEEP, request);
     }
 
     public static void disable(Context context) {
