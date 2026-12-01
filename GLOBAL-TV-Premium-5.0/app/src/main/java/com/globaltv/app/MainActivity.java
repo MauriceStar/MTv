@@ -2553,7 +2553,7 @@ private boolean matchesAny(String value,String... terms){
     private void showSettings(){String[] options={"Changer de profil (Adulte / Enfant)","Ajouter une playlist M3U","Gérer les playlists M3U","Connexion Xtream Codes","Configurer le guide TV (XMLTV)","Définir / modifier le code parental","Effacer l’historique et les reprises","Configurer la source MTV","MTv AutoPilot • Automatisation","MTv Smart Repair • Diagnostic"};new AlertDialog.Builder(this).setTitle("GLOBAL TV • Paramètres").setItems(options,(d,w)->{if(w==0)showProfileDialog();else if(w==5)showPinDialog();else runAdultSettingsAction(()->{if(w==1)showM3uDialog();else if(w==2)showPlaylistManager();else if(w==3)showXtreamDialog();else if(w==4)showEpgDialog();else if(w==6)showClearHistoryDialog();else if(w==7)showMtvPlaylistDialog();else if(w==8)showAutoPilotDialog();else if(w==9)showSmartRepairDialog();});}).show();}
     private void showSmartRepairDialog(){
         new AlertDialog.Builder(this).setTitle("MTv Smart Repair • Diagnostic")
-            .setMessage(PlaybackDiagnostics.buildReport(this))
+            .setMessage(PlaybackDiagnostics.buildReport(this)+"\n\n"+AutoPilotAdvisor.buildReport(this))
             .setPositiveButton("Fermer",null).show();
     }
 
@@ -2568,7 +2568,7 @@ private boolean matchesAny(String value,String... terms){
             "Consulter le dernier rapport"
         };
         new AlertDialog.Builder(this).setTitle("MTv AutoPilot")
-            .setMessage("Manuel : aucun contrôle en arrière-plan. Assisté : vérification toutes les 24 h. Automatique : vérification toutes les 12 h. AutoPilot contrôle uniquement les adresses des playlists M3U, sans tester chaque chaîne ni modifier tes sources.")
+            .setMessage("Manuel : contrôle à la demande. Assisté : contrôle léger des playlists toutes les 24 h. Automatique : contrôle toutes les 12 h avec un échantillon limité de flux et vérification XMLTV. Les contrôles sont en lecture seule : aucune playlist ni chaîne n’est modifiée.")
             .setItems(options,(dialog,which)->{
                 if(which==0){
                     String[] labels={"Manuel","Assisté","Automatique"};
@@ -2600,7 +2600,7 @@ private boolean matchesAny(String value,String... terms){
                     String report=prefs.getString("autopilot_last_report","Aucun rapport disponible.");
                     String details=prefs.getString("autopilot_last_details","");
                     new AlertDialog.Builder(this).setTitle("Rapport AutoPilot")
-                        .setMessage("Dernier contrôle : "+when+"\n"+report+(details.isEmpty()?"":"\n\n"+details))
+                        .setMessage("Dernier contrôle : "+when+"\n"+report+(details.isEmpty()?"":"\n\n"+details+"\n\nHistorique récent :\n"+prefs.getString("autopilot_history","Aucun historique")))
                         .setPositiveButton("Fermer",null).show();
                 }
             }).show();
