@@ -2144,7 +2144,7 @@ private boolean matchesAny(String value,String... terms){
                 LinearLayout card=column();card.setGravity(Gravity.CENTER_HORIZONTAL);card.setPadding(dp(6),dp(6),dp(6),dp(5));card.setBackground(bg(PANEL,9));card.setFocusable(true);card.setClickable(true);
                 LinearLayout.LayoutParams cardParams=new LinearLayout.LayoutParams(dp(112),dp(146));cardParams.rightMargin=dp(8);cards.addView(card,cardParams);
                 ImageView image=new ImageView(this);image.setScaleType(ImageView.ScaleType.CENTER_CROP);image.setBackground(bg(CARD,7));card.addView(image,new LinearLayout.LayoutParams(dp(98),dp(102)));
-                if(candidate.logo!=null&&!candidate.logo.isEmpty())com.bumptech.glide.Glide.with(this).load(candidate.logo).placeholder(bg(CARD,7)).error(bg(CARD,7)).into(image);
+                if(candidate.logo!=null&&!candidate.logo.isEmpty())com.bumptech.glide.Glide.with(this).load(candidate.logo).override(dp(98),dp(102)).centerCrop().dontAnimate().placeholder(bg(CARD,7)).error(bg(CARD,7)).into(image);
                 TextView candidateName=text(candidate.name==null?"Contenu":candidate.name,10,Color.WHITE,true);candidateName.setGravity(Gravity.CENTER);candidateName.setMaxLines(2);candidateName.setPadding(0,dp(5),0,0);card.addView(candidateName,new LinearLayout.LayoutParams(-1,-2));
                 card.setOnFocusChangeListener((v,focused)->{GradientDrawable d=bg(focused?ACCENT:PANEL,9);if(focused)d.setStroke(dp(2),FOCUS_GOLD);v.setBackground(d);});
                 card.setOnClickListener(v->{if(dialogRef[0]!=null)dialogRef[0].dismiss();openContent(candidate);});
