@@ -286,7 +286,7 @@ final class CatalogRecyclerAdapter extends RecyclerView.Adapter<CatalogRecyclerA
     }
 
     private boolean isDescendantOf(View view,ViewGroup ancestor){
-        android.view.ViewParent parent=view;
+        android.view.ViewParent parent=view.getParent();
         while(parent instanceof View){
             if(parent==ancestor)return true;
             parent=parent.getParent();
