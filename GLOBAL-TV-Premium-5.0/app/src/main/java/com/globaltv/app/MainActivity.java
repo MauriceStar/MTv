@@ -2475,7 +2475,25 @@ private boolean matchesAny(String value,String... terms){
                     if(isBlockedAdRequest(target))return new android.webkit.WebResourceResponse("text/plain","UTF-8",new ByteArrayInputStream(new byte[0]));
                     return super.shouldInterceptRequest(view,request);
                 }
-                @Override public void onPageFinished(WebView view,String loaded){super.onPageFinished(view,loaded);if(isWebSection(section)&&view.getVisibility()==View.VISIBLE){view.evaluateJavascript("(function(){var s=document.getElementById('mtv-focus-style');if(!s){s=document.createElement('style');s.id='mtv-focus-style';s.textContent='*:focus{outline:3px solid #FFC84A !important;outline-offset:2px !important;} button:focus,a:focus,[tabindex]:focus{box-shadow:0 0 0 3px #FF5A36 !important;}';document.head.appendChild(s);}})()",null);view.requestFocus();}}
+                @Override public void onPageFinished(WebView view,String loaded){
+                    super.onPageFinished(view,loaded);
+                    if(isWebSection(section)&&view.getVisibility()==View.VISIBLE){
+                        // Repere visuel homogène et déplacement du viewport vers le contrôle réellement focalisé.
+                        view.evaluateJavascript("(function(){"+
+                            "var s=document.getElementById('mtv-focus-style');"+
+                            "if(!s){s=document.createElement('style');s.id='mtv-focus-style';document.head.appendChild(s);}"+
+                            "s.textContent=':focus,:focus-visible{outline:3px solid #FFC84A !important;outline-offset:-3px !important;box-shadow:inset 0 0 0 2px #FF5A36 !important;border-radius:4px;}"+
+                            "button:focus,a:focus,[role=button]:focus,[role=option]:focus,[role=menuitem]:focus,[tabindex]:focus,input:focus,select:focus,textarea:focus{outline:3px solid #FFC84A !important;outline-offset:-3px !important;box-shadow:inset 0 0 0 2px #FF5A36 !important;}"+
+                            "select:focus{background-color:#242018 !important;color:inherit !important;}"+
+                            "html{scroll-behavior:auto !important;}';"+
+                            "if(!window.__mtvFocusListener){window.__mtvFocusListener=true;document.addEventListener('focusin',function(e){"+
+                            "var t=e.target;if(!t||!t.scrollIntoView)return;"+
+                            "try{t.scrollIntoView({block:'nearest',inline:'nearest',behavior:'auto'});}catch(_){try{t.scrollIntoView(false);}catch(__){}}"+
+                            "},true);}"+
+                            "})()",null);
+                        view.requestFocus();
+                    }
+                }
                 @Override public void onReceivedError(WebView view,android.webkit.WebResourceRequest request,android.webkit.WebResourceError error){super.onReceivedError(view,request,error);if(request.isForMainFrame())postUi(()->Toast.makeText(MainActivity.this,"Erreur de chargement de la page Web.",Toast.LENGTH_LONG).show());}
                 @Override public void onReceivedHttpError(WebView view,android.webkit.WebResourceRequest request,android.webkit.WebResourceResponse response){super.onReceivedHttpError(view,request,response);if(request.isForMainFrame()&&response.getStatusCode()>=400)postUi(()->Toast.makeText(MainActivity.this,"Erreur Web HTTP "+response.getStatusCode(),Toast.LENGTH_LONG).show());}
                 @Override public boolean onRenderProcessGone(WebView view,android.webkit.RenderProcessGoneDetail detail){
