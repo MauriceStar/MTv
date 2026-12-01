@@ -22,7 +22,7 @@ public final class AutoPilotAdvisor {
         out.append(prefs.getString("autopilot_last_report", "Aucun rapport"));
         String lastReport = prefs.getString("autopilot_last_report", "");
         java.util.regex.Matcher repairMatcher = java.util.regex.Pattern
-            .compile("réparations automatiques : (\\d+) • échecs après 2 essais : (\\d+)")
+            .compile("réparations automatiques : (\\d+) • échecs non rétablis : (\\d+)")
             .matcher(lastReport);
         int recovered = 0;
         int failuresAfterRetry = 0;
@@ -35,7 +35,7 @@ public final class AutoPilotAdvisor {
         out.append("\n\nAUTORÉPARATION PRUDENTE\n");
         out.append("• Les erreurs réseau temporaires (délais, HTTP 408/425/429 et erreurs serveur 5xx) sont retentées une fois automatiquement.\n");
         if (recovered > 0) out.append("• ").append(recovered).append(" contrôle(s) ont réussi après une nouvelle tentative.\n");
-        if (failuresAfterRetry > 0) out.append("• ").append(failuresAfterRetry).append(" contrôle(s) échouent encore après deux essais : vérifie le serveur, l'URL ou les accès.\n");
+        if (failuresAfterRetry > 0) out.append("• ").append(failuresAfterRetry).append(" contrôle(s) restent inaccessibles après la tentative de récupération, ou présentent une erreur définitive : vérifie le serveur, l'URL ou les accès.\n");
         if (recovered == 0 && failuresAfterRetry == 0) out.append("• Aucun échec nécessitant une nouvelle tentative n'a été relevé lors du dernier contrôle.\n");
         out.append("• Les erreurs HTTP d'accès ou d'adresse (ex. 401, 403, 404) ne sont pas modifiées automatiquement.\n");
         out.append("\nCONSEILS\n");
