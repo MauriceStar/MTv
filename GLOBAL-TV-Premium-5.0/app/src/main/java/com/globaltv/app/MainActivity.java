@@ -1735,7 +1735,8 @@ private boolean matchesAny(String value,String... terms){
         final boolean universalSearch=!query.isEmpty();
         if(!universalSearch)requestProgressiveCategoryScan(sectionSnapshot);
         List<MediaEntry> source=sectionSnapshot.equals("MTV")?mtvCatalogSnapshot:catalogSnapshot;
-        final ArrayList<MediaEntry> sourceSnapshot=new ArrayList<>(source);
+        // catalogSnapshot / mtvCatalogSnapshot are immutable published snapshots: reuse them instead of copying up to 30,000 entries on every render.
+        final List<MediaEntry> sourceSnapshot=source;
         final ArrayList<MediaEntry> databaseSnapshot=new ArrayList<>(databaseSearchResults);
         final HashSet<String> recentSnapshot=new HashSet<>(recentlyPlayable);
         final int sourceCount=all.size();
