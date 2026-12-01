@@ -2564,7 +2564,28 @@ private boolean matchesAny(String value,String... terms){
         if(webCustomViewCallback!=null){webCustomViewCallback.onCustomViewHidden();webCustomViewCallback=null;}
         getWindow().getDecorView().setSystemUiVisibility(webOriginalSystemUiVisibility);
         applyImmersiveMode();
-        if(mtvWebView!=null)mtvWebView.requestFocus();
+        // Après la fermeture du plein écran HTML5, réaffirmer l'isolation du WebView :
+        // les autres rubriques ne doivent jamais réapparaître derrière la page Web.
+        if(isWebSection(section)&&webContainer!=null&&content!=null){
+            for(int i=0;i<content.getChildCount();i++){
+                View child=content.getChildAt(i);
+                child.setVisibility(child==webContainer?View.VISIBLE:View.GONE);
+            }
+            webContainer.setBackgroundColor(Color.BLACK);
+            webContainer.bringToFront();
+            if(mtvWebView!=null){
+                mtvWebView.setVisibility(View.VISIBLE);
+                mtvWebView.bringToFront();
+                mtvWebView.post(()->{
+                    if(!destroyed&&isWebSection(section)&&mtvWebView!=null){
+                        mtvWebView.requestFocus();
+                        mtvWebView.invalidate();
+                    }
+                });
+            }
+        }else if(mtvWebView!=null){
+            mtvWebView.requestFocus();
+        }
     }
     private void setWebSectionFullscreen(boolean fullscreen){
         if(webSectionFullscreen==fullscreen)return;
