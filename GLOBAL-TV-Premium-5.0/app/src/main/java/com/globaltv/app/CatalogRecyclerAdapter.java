@@ -167,13 +167,30 @@ final class CatalogRecyclerAdapter extends RecyclerView.Adapter<CatalogRecyclerA
         favorite.setClickable(true);
         favorite.setBackground(background(0xFF202B37,8));
         favorite.setContentDescription("Ajouter aux favoris. Maintenir pour choisir une playlist.");
-        LinearLayout.LayoutParams favoriteParams=new LinearLayout.LayoutParams(dp(42),dp(30));
-        favoriteParams.gravity=Gravity.END;
-        favoriteParams.topMargin=dp(2);
-        root.addView(favorite,favoriteParams);
+        TextView playlist=new TextView(context);
+        playlist.setText("＋");
+        playlist.setTextColor(0xFFFFC84A);
+        playlist.setTextSize(18);
+        playlist.setGravity(Gravity.CENTER);
+        playlist.setFocusable(true);
+        playlist.setClickable(true);
+        playlist.setBackground(background(0xFF202B37,8));
+        playlist.setContentDescription("Ajouter cette chaîne à une playlist personnalisée");
+        LinearLayout actions=new LinearLayout(context);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams actionsParams=new LinearLayout.LayoutParams(-1,dp(36));
+        actionsParams.topMargin=dp(2);
+        root.addView(actions,actionsParams);
+        LinearLayout.LayoutParams actionButtonParams=new LinearLayout.LayoutParams(dp(42),dp(30));
+        actionButtonParams.leftMargin=dp(6);
+        actions.addView(favorite,actionButtonParams);
+        actions.addView(playlist,new LinearLayout.LayoutParams(dp(42),dp(30)));
         root.setNextFocusDownId(favorite.getId());
         favorite.setNextFocusUpId(root.getId());
-        return new Holder(root,artwork,title,detail,favorite);
+        favorite.setNextFocusRightId(playlist.getId());
+        playlist.setNextFocusUpId(favorite.getId());
+        return new Holder(root,artwork,title,detail,favorite,playlist);
     }
 
     @Override public void onBindViewHolder(Holder holder,int position) {
@@ -214,9 +231,25 @@ final class CatalogRecyclerAdapter extends RecyclerView.Adapter<CatalogRecyclerA
             if(adapterPosition==RecyclerView.NO_POSITION)return false;
             if(keyCode==KeyEvent.KEYCODE_DPAD_CENTER||keyCode==KeyEvent.KEYCODE_ENTER){v.performClick();return true;}
             if(keyCode==KeyEvent.KEYCODE_DPAD_UP){holder.root.requestFocus();return true;}
+            if(keyCode==KeyEvent.KEYCODE_DPAD_RIGHT){holder.playlist.requestFocus();return true;}
             if(keyCode==KeyEvent.KEYCODE_DPAD_LEFT&&adapterPosition%2==1)return focusFavoriteAt(holder,adapterPosition-1);
-            if(keyCode==KeyEvent.KEYCODE_DPAD_RIGHT&&adapterPosition%2==0&&adapterPosition+1<items.size())return focusFavoriteAt(holder,adapterPosition+1);
             if(keyCode==KeyEvent.KEYCODE_DPAD_DOWN&&adapterPosition+2<items.size())return focusFavoriteAt(holder,adapterPosition+2);
+            return false;
+        });
+        holder.playlist.setOnFocusChangeListener((v,focused)->{
+            GradientDrawable bg=background(focused?0xFFFFC84A:0xFF202B37,8);
+            if(focused)bg.setStroke(dp(2),0xFFFF5A36);
+            v.setBackground(bg);
+            ((TextView)v).setTextColor(focused?Color.BLACK:0xFFFFC84A);
+        });
+        holder.playlist.setOnKeyListener((v,keyCode,event)->{
+            if(event.getAction()!=KeyEvent.ACTION_DOWN)return false;
+            int adapterPosition=holder.getAdapterPosition();
+            if(adapterPosition==RecyclerView.NO_POSITION)return false;
+            if(keyCode==KeyEvent.KEYCODE_DPAD_CENTER||keyCode==KeyEvent.KEYCODE_ENTER){v.performClick();return true;}
+            if(keyCode==KeyEvent.KEYCODE_DPAD_UP||keyCode==KeyEvent.KEYCODE_DPAD_LEFT){holder.favorite.requestFocus();return true;}
+            if(keyCode==KeyEvent.KEYCODE_DPAD_RIGHT&&adapterPosition%2==0&&adapterPosition+1<items.size())return focusPlaylistAt(holder,adapterPosition+1);
+            if(keyCode==KeyEvent.KEYCODE_DPAD_DOWN&&adapterPosition+2<items.size())return focusPlaylistAt(holder,adapterPosition+2);
             return false;
         });
         holder.root.setOnClickListener(v->{if(entryAction!=null&&entry!=null)entryAction.onEntry(entry);});
@@ -228,6 +261,7 @@ final class CatalogRecyclerAdapter extends RecyclerView.Adapter<CatalogRecyclerA
             }
         });
         holder.favorite.setOnLongClickListener(v->{if(favoriteLongAction!=null&&entry!=null)favoriteLongAction.onLongPress(entry);return true;});
+        holder.playlist.setOnClickListener(v->{if(favoriteLongAction!=null&&entry!=null)favoriteLongAction.onLongPress(entry);});
         holder.artwork.setImageDrawable(background(0xFF0D141D,9));
         if(entry!=null&&entry.logo!=null&&!entry.logo.isEmpty()){
             Glide.with(holder.artwork).load(entry.logo).override(dp(160),dp(90)).fitCenter().dontAnimate()
@@ -323,6 +357,19 @@ final class CatalogRecyclerAdapter extends RecyclerView.Adapter<CatalogRecyclerA
         });
     }
 
+    private boolean focusPlaylistAt(Holder source,int targetPosition){
+        if(targetPosition<0||targetPosition>=items.size())return false;
+        android.view.ViewParent parent=source.itemView.getParent();
+        if(!(parent instanceof RecyclerView))return false;
+        RecyclerView recycler=(RecyclerView)parent;
+        recycler.scrollToPosition(targetPosition);
+        recycler.postOnAnimation(()->{
+            RecyclerView.ViewHolder target=recycler.findViewHolderForAdapterPosition(targetPosition);
+            if(target instanceof Holder)((Holder)target).playlist.requestFocus();
+        });
+        return true;
+    }
+
     private boolean focusCardAt(Holder source,int targetPosition){
         if(targetPosition<0||targetPosition>=items.size())return false;
         android.view.ViewParent parent=source.itemView.getParent();
@@ -363,10 +410,10 @@ final class CatalogRecyclerAdapter extends RecyclerView.Adapter<CatalogRecyclerA
     static final class Holder extends RecyclerView.ViewHolder {
         final LinearLayout root;
         final ImageView artwork;
-        final TextView title,detail,favorite;
+        final TextView title,detail,favorite,playlist;
         MainActivity.MediaEntry item;
-        Holder(LinearLayout root,ImageView artwork,TextView title,TextView detail,TextView favorite){
-            super(root);this.root=root;this.artwork=artwork;this.title=title;this.detail=detail;this.favorite=favorite;
+        Holder(LinearLayout root,ImageView artwork,TextView title,TextView detail,TextView favorite,TextView playlist){
+            super(root);this.root=root;this.artwork=artwork;this.title=title;this.detail=detail;this.favorite=favorite;this.playlist=playlist;
         }
     }
 }
