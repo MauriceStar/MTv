@@ -222,11 +222,23 @@ final class CatalogRecyclerAdapter extends RecyclerView.Adapter<CatalogRecyclerA
         if(!(parent instanceof RecyclerView))return false;
         RecyclerView recycler=(RecyclerView)parent;
         recycler.scrollToPosition(targetPosition);
-        recycler.post(()->{
-            RecyclerView.ViewHolder target=recycler.findViewHolderForAdapterPosition(targetPosition);
-            if(target instanceof Holder)target.itemView.requestFocus();
-        });
+        requestFocusAfterLayout(recycler,targetPosition,0);
         return true;
+    }
+
+    // Le scroll peut nécessiter un cycle de layout supplémentaire sur les box Android TV.
+    // Les tentatives sont bornées pour éviter toute boucle ou tâche persistante.
+    private void requestFocusAfterLayout(RecyclerView recycler,int position,int attempt){
+        if(recycler==null||position<0||position>=items.size()||attempt>=4)return;
+        recycler.postOnAnimation(()->{
+            if(position<0||position>=items.size())return;
+            RecyclerView.ViewHolder target=recycler.findViewHolderForAdapterPosition(position);
+            if(target instanceof Holder){
+                if(!target.itemView.hasFocus())target.itemView.requestFocus();
+            }else{
+                requestFocusAfterLayout(recycler,position,attempt+1);
+            }
+        });
     }
 
     void setFavoriteStateProvider(FavoriteStateProvider provider){favoriteStateProvider=provider;}
