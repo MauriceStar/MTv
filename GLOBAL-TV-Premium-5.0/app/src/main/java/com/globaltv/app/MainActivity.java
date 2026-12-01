@@ -2876,16 +2876,16 @@ private boolean matchesAny(String value,String... terms){
     }
     @Override public void onTrimMemory(int level){
         super.onTrimMemory(level);
-        if(level>=TRIM_MEMORY_RUNNING_LOW){
-            try{com.bumptech.glide.Glide.get(this).clearMemory();}catch(Exception ignored){}
-        }
-        if(level>=TRIM_MEMORY_BACKGROUND){
-            try{com.bumptech.glide.Glide.get(this).trimMemory(level);}catch(Exception ignored){}
+        // Glide libere ses caches selon le niveau de pression mémoire.
+        // clearMemory() est synchrone sur le thread UI et peut figer la navigation sur les TV Box.
+        try{com.bumptech.glide.Glide.get(this).trimMemory(level);}catch(Exception memoryError){
+            android.util.Log.w("MTv-Memory","Glide trimMemory failed",memoryError);
         }
     }
     @Override public void onLowMemory(){
         super.onLowMemory();
-        try{com.bumptech.glide.Glide.get(this).clearMemory();}catch(Exception ignored){}
+        try{com.bumptech.glide.Glide.get(this).trimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE);}
+        catch(Exception memoryError){android.util.Log.w("MTv-Memory","Emergency image cache trim failed",memoryError);}
     }
     @Override protected void onStart(){super.onStart();if(resumePlaybackOnStart&&player!=null){resumePlaybackOnStart=false;player.play();}if(playbackSaveRunnable!=null)mainHandler.postDelayed(playbackSaveRunnable,15000L);}
     @Override protected void onStop(){super.onStop();if(playbackSaveRunnable!=null)mainHandler.removeCallbacks(playbackSaveRunnable);if(isWebSection(section)){if(webCustomView!=null)hideWebCustomView();navigateTo("ACCUEIL");}if(player!=null){resumePlaybackOnStart=player.isPlaying();savePlaybackPosition();player.pause();}}
