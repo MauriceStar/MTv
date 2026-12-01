@@ -551,7 +551,7 @@ private String[] progressiveSearchTokens=new String[0];
  if(target.equals(parentalAuthorizedTarget))parentalAuthorizedTarget="";
  if(playerFullscreen)togglePlayerExpanded();
  // Ne pas conserver le lecteur sur les écrans qui ne présentent pas de catalogue de chaînes.
- if(player!=null&&("ACCUEIL".equals(target)||"PARAMÈTRES".equals(target)||isWebSection(target))){savePlaybackPosition();releasePlayer();resumePlaybackOnStart=false;}
+ if(player!=null&&("ACCUEIL".equals(target)||"PARAMÈTRES".equals(target)||"GUIDE TV".equals(target)||isWebSection(target))){savePlaybackPosition();releasePlayer();resumePlaybackOnStart=false;}
  if(webSectionFullscreen)setWebSectionFullscreen(false);
  section=target;refreshAllNavStyles();activeFilter="Tout";maxRenderItems=120;
  if(pendingSearch!=null){mainHandler.removeCallbacks(pendingSearch);pendingSearch=null;}
