@@ -12,7 +12,6 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -60,16 +59,26 @@ public final class AutoPilotWorker extends Worker {
         int streamOk = 0;
         if (!isStopped() && "auto".equals(prefs.getString("autopilot_mode", "assist"))) {
             try {
-                List<CatalogEntryEntity> sample = CatalogDatabase.getInstance(context)
-                    .catalogDao().allEntries(120);
-                // Deterministic, spaced samples avoid repeatedly testing only the first rows.
-                int step = Math.max(1, sample.size() / MAX_STREAM_SAMPLES);
-                for (int i = 0; i < sample.size() && streamChecked < MAX_STREAM_SAMPLES && !isStopped(); i += step) {
-                    CatalogEntryEntity entry = sample.get(i);
-                    if (entry == null || !isHttp(entry.url)) continue;
-                    Probe result = probe(entry.url);
-                    streamChecked++;
-                    if (result.ok) streamOk++;
+                CatalogDao dao = CatalogDatabase.getInstance(context).catalogDao();
+                int catalogSize = dao.count();
+                if (catalogSize > 0) {
+                    int offset = Math.floorMod(prefs.getInt("autopilot_stream_cursor", 0), catalogSize);
+                    List<CatalogEntryEntity> sample = dao.page(120, offset);
+                    if (sample.isEmpty() && offset != 0) {
+                        offset = 0;
+                        sample = dao.page(120, 0);
+                    }
+                    // Rotate through catalog pages so long runs gradually cover the full catalogue.
+                    int step = Math.max(1, sample.size() / MAX_STREAM_SAMPLES);
+                    for (int i = 0; i < sample.size() && streamChecked < MAX_STREAM_SAMPLES && !isStopped(); i += step) {
+                        CatalogEntryEntity entry = sample.get(i);
+                        if (entry == null || !isHttp(entry.url)) continue;
+                        Probe result = probe(entry.url);
+                        streamChecked++;
+                        if (result.ok) streamOk++;
+                    }
+                    prefs.edit().putInt("autopilot_stream_cursor",
+                        (offset + Math.max(1, sample.size())) % catalogSize).apply();
                 }
             } catch (Exception error) {
                 details.add("Échantillon de chaînes : base locale indisponible");
