@@ -2346,7 +2346,21 @@ private boolean matchesAny(String value,String... terms){
                 @Override public void onReceivedError(WebView view,android.webkit.WebResourceRequest request,android.webkit.WebResourceError error){super.onReceivedError(view,request,error);if(request.isForMainFrame())postUi(()->Toast.makeText(MainActivity.this,"Erreur de chargement de la page Web.",Toast.LENGTH_LONG).show());}
                 @Override public void onReceivedHttpError(WebView view,android.webkit.WebResourceRequest request,android.webkit.WebResourceResponse response){super.onReceivedHttpError(view,request,response);if(request.isForMainFrame()&&response.getStatusCode()>=400)postUi(()->Toast.makeText(MainActivity.this,"Erreur Web HTTP "+response.getStatusCode(),Toast.LENGTH_LONG).show());}
                 @Override public boolean onRenderProcessGone(WebView view,android.webkit.RenderProcessGoneDetail detail){
-                    if(view==mtvWebView){String reload=activeWebUrl;if(webContainer!=null&&webContainer.getParent()==content)content.removeView(webContainer);mtvWebView=null;webContainer=null;view.destroy();postUi(()->{Toast.makeText(MainActivity.this,"Le lecteur Web a redémarré.",Toast.LENGTH_LONG).show();if(isWebSection(section)&&reload!=null&&!reload.isEmpty())showSiteWebView(reload);});}
+                    if(view==mtvWebView){
+                        android.util.Log.e("MTv-WebView","Web renderer exited; isolating WebView to protect the app. crashed="+(detail!=null&&detail.didCrash()));
+                        if(webContainer!=null&&webContainer.getParent()==content)content.removeView(webContainer);
+                        mtvWebView=null;
+                        if(webContainer!=null){webContainer.removeAllViews();webContainer=null;}
+                        try{view.destroy();}catch(Exception ignored){}
+                        postUi(()->{
+                            if(isWebSection(section)){
+                                Toast.makeText(MainActivity.this,"Le lecteur Web s'est arrêté. Retour à l'accueil pour protéger l'application.",Toast.LENGTH_LONG).show();
+                                navigateTo("ACCUEIL");
+                            }
+                        });
+                    }else{
+                        try{view.destroy();}catch(Exception ignored){}
+                    }
                     return true;
                 }
             });
