@@ -4,6 +4,8 @@ import android.content.Context;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -16,6 +18,8 @@ import androidx.recyclerview.widget.DiffUtil;
 import com.bumptech.glide.Glide;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /** Two-column, logo-forward catalogue cards optimized for TV remote navigation. */
 final class CatalogRecyclerAdapter extends RecyclerView.Adapter<CatalogRecyclerAdapter.Holder> {
@@ -32,6 +36,9 @@ final class CatalogRecyclerAdapter extends RecyclerView.Adapter<CatalogRecyclerA
     private final DetailProvider detailProvider;
     private final int accent;
     private final ArrayList<MainActivity.MediaEntry> items = new ArrayList<>();
+    private static final ExecutorService DIFF_EXECUTOR=Executors.newFixedThreadPool(2);
+    private final Handler mainHandler=new Handler(Looper.getMainLooper());
+    private volatile int submitGeneration=0;
     private FavoriteStateProvider favoriteStateProvider;
 
     CatalogRecyclerAdapter(Context context, int accent, EntryAction entryAction, FavoriteAction favoriteAction,
@@ -49,27 +56,35 @@ final class CatalogRecyclerAdapter extends RecyclerView.Adapter<CatalogRecyclerA
         final ArrayList<MainActivity.MediaEntry> next=new ArrayList<>();
         if(values!=null)next.addAll(values);
         if(items.equals(next))return;
-        DiffUtil.DiffResult diff=DiffUtil.calculateDiff(new DiffUtil.Callback(){
-            @Override public int getOldListSize(){return items.size();}
-            @Override public int getNewListSize(){return next.size();}
-            @Override public boolean areItemsTheSame(int oldPosition,int newPosition){
-                MainActivity.MediaEntry old=items.get(oldPosition),fresh=next.get(newPosition);
-                if(old==fresh)return true;
-                return old!=null&&fresh!=null&&old.url!=null&&old.url.equals(fresh.url);
-            }
-            @Override public boolean areContentsTheSame(int oldPosition,int newPosition){
-                MainActivity.MediaEntry old=items.get(oldPosition),fresh=next.get(newPosition);
-                if(old==fresh)return true;
-                if(old==null||fresh==null)return false;
-                return java.util.Objects.equals(old.name,fresh.name)
-                    &&java.util.Objects.equals(old.logo,fresh.logo)
-                    &&java.util.Objects.equals(old.group,fresh.group)
-                    &&java.util.Objects.equals(old.url,fresh.url);
-            }
-        },false);
-        items.clear();
-        items.addAll(next);
-        diff.dispatchUpdatesTo(this);
+        final ArrayList<MainActivity.MediaEntry> previous=new ArrayList<>(items);
+        final int generation=++submitGeneration;
+        DIFF_EXECUTOR.execute(()->{
+            if(generation!=submitGeneration)return;
+            DiffUtil.DiffResult diff=DiffUtil.calculateDiff(new DiffUtil.Callback(){
+                @Override public int getOldListSize(){return previous.size();}
+                @Override public int getNewListSize(){return next.size();}
+                @Override public boolean areItemsTheSame(int oldPosition,int newPosition){
+                    MainActivity.MediaEntry old=previous.get(oldPosition),fresh=next.get(newPosition);
+                    if(old==fresh)return true;
+                    return old!=null&&fresh!=null&&old.url!=null&&old.url.equals(fresh.url);
+                }
+                @Override public boolean areContentsTheSame(int oldPosition,int newPosition){
+                    MainActivity.MediaEntry old=previous.get(oldPosition),fresh=next.get(newPosition);
+                    if(old==fresh)return true;
+                    if(old==null||fresh==null)return false;
+                    return java.util.Objects.equals(old.name,fresh.name)
+                        &&java.util.Objects.equals(old.logo,fresh.logo)
+                        &&java.util.Objects.equals(old.group,fresh.group)
+                        &&java.util.Objects.equals(old.url,fresh.url);
+                }
+            },false);
+            mainHandler.post(()->{
+                if(generation!=submitGeneration)return;
+                items.clear();
+                items.addAll(next);
+                diff.dispatchUpdatesTo(this);
+            });
+        });
     }
 
     @Override public long getItemId(int position) {
@@ -188,7 +203,7 @@ final class CatalogRecyclerAdapter extends RecyclerView.Adapter<CatalogRecyclerA
         holder.favorite.setOnLongClickListener(v->{if(favoriteLongAction!=null&&entry!=null)favoriteLongAction.onLongPress(entry);return true;});
         holder.artwork.setImageDrawable(background(0xFF0D141D,9));
         if(entry!=null&&entry.logo!=null&&!entry.logo.isEmpty()){
-            Glide.with(holder.artwork).load(entry.logo).override(dp(256),dp(96)).fitCenter().dontAnimate()
+            Glide.with(holder.artwork).load(entry.logo).override(dp(160),dp(90)).fitCenter().dontAnimate()
                 .placeholder(background(0xFF0D141D,9)).error(background(0xFF0D141D,9)).into(holder.artwork);
         } else {
             Glide.with(holder.artwork).clear(holder.artwork);
