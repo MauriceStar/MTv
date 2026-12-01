@@ -280,6 +280,8 @@ private String[] progressiveSearchTokens=new String[0];
     private View playerFullscreenTop,playerFullscreenChips,playerFullscreenStatus,playerFullscreenFooter;
     private MediaEntry currentEntry;
     private final Set<String> failedInCurrentRun=new HashSet<>();
+    // Limite les changements automatiques de chaîne après des flux consécutivement défectueux.
+    private int consecutiveAutoSkipFailures=0;
     // Reprises réseau bornées par flux pour éviter les boucles de préparation.
     private final Map<String,Integer> transientRetryAttempts=new HashMap<>();
     private Runnable pendingPlaybackRetry;
@@ -1954,7 +1956,7 @@ private boolean matchesAny(String value,String... terms){
             }
         }
     }
-    private void play(MediaEntry c){countedWatchUrls.clear();failedInCurrentRun.clear();transientRetryAttempts.clear();startPlayer(c);}
+    private void play(MediaEntry c){countedWatchUrls.clear();failedInCurrentRun.clear();transientRetryAttempts.clear();consecutiveAutoSkipFailures=0;startPlayer(c);}
     private List<MediaEntry> playableQueue(MediaEntry selected){
         List<MediaEntry> source=section.equals("MTV")?mtvCatalogSnapshot:catalogSnapshot;
         if(selected!=null&&source.indexOf(selected)<0&&!localDatabaseSnapshot.isEmpty())source=localDatabaseSnapshot;
@@ -2077,7 +2079,7 @@ private boolean matchesAny(String value,String... terms){
             }
             activePlayer.addListener(new Player.Listener(){
                 @Override public void onPlaybackStateChanged(int state){
-                    if(state==Player.STATE_READY){MediaEntry playing=currentEntry;String readyUrl=playing==null?c.url:playing.url;recordSuccessfulStream(readyUrl);if(playing!=null&&countedWatchUrls.add(readyUrl))recordManualWatch(playing);}
+                    if(state==Player.STATE_READY){consecutiveAutoSkipFailures=0;MediaEntry playing=currentEntry;String readyUrl=playing==null?c.url:playing.url;recordSuccessfulStream(readyUrl);if(playing!=null&&countedWatchUrls.add(readyUrl))recordManualWatch(playing);}
                     else if(state==Player.STATE_ENDED){clearPlaybackPosition(currentEntry);}
                 }
                 @Override public void onPlayerError(androidx.media3.common.PlaybackException e){
@@ -2129,7 +2131,8 @@ private boolean matchesAny(String value,String... terms){
                         }
                         if(pendingPlaybackRetry!=null){mainHandler.removeCallbacks(pendingPlaybackRetry);pendingPlaybackRetry=null;}
                         transientRetryAttempts.remove(failedUrl);
-                        failedInCurrentRun.add(failedUrl);
+                        if(!failedInCurrentRun.add(failedUrl))return;
+                        consecutiveAutoSkipFailures++;
                         int nextIndex=-1;
                         for(int i=Math.max(0,failedIndex+1);i<queue.size();i++){
                             MediaEntry candidate=queue.get(i);
@@ -2137,7 +2140,10 @@ private boolean matchesAny(String value,String... terms){
                         }
                         if(prefs!=null&&failedUrl!=null){String failedKey=key(failedUrl);prefs.edit().remove("position_"+failedKey).remove("duration_"+failedKey).apply();}
                         recordFailedStream(failedUrl);
-                        if(nextIndex>=0){
+                        if(consecutiveAutoSkipFailures>=3){
+                            try{activePlayer.stop();}catch(RuntimeException stopError){android.util.Log.w("MTv-Player","Unable to stop after bounded auto-skip",stopError);}
+                            if(status!=null)status.setText("Plusieurs flux indisponibles • sélectionne une autre chaîne manuellement.");
+                        }else if(nextIndex>=0){
                             try{activePlayer.seekTo(nextIndex,0L);activePlayer.prepare();activePlayer.play();}
                             catch(RuntimeException advanceError){android.util.Log.w("MTv-Player","Unable to advance after failed stream",advanceError);if(status!=null)status.setText("Impossible de passer à la chaîne suivante.");}
                         }else{
