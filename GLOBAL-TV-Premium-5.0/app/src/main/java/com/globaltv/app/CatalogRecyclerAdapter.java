@@ -12,6 +12,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import androidx.recyclerview.widget.RecyclerView;
+import androidx.recyclerview.widget.DiffUtil;
 import com.bumptech.glide.Glide;
 import java.util.ArrayList;
 import java.util.List;
@@ -45,9 +46,30 @@ final class CatalogRecyclerAdapter extends RecyclerView.Adapter<CatalogRecyclerA
     }
 
     void submit(List<MainActivity.MediaEntry> values) {
+        final ArrayList<MainActivity.MediaEntry> next=new ArrayList<>();
+        if(values!=null)next.addAll(values);
+        if(items.equals(next))return;
+        DiffUtil.DiffResult diff=DiffUtil.calculateDiff(new DiffUtil.Callback(){
+            @Override public int getOldListSize(){return items.size();}
+            @Override public int getNewListSize(){return next.size();}
+            @Override public boolean areItemsTheSame(int oldPosition,int newPosition){
+                MainActivity.MediaEntry old=items.get(oldPosition),fresh=next.get(newPosition);
+                if(old==fresh)return true;
+                return old!=null&&fresh!=null&&old.url!=null&&old.url.equals(fresh.url);
+            }
+            @Override public boolean areContentsTheSame(int oldPosition,int newPosition){
+                MainActivity.MediaEntry old=items.get(oldPosition),fresh=next.get(newPosition);
+                if(old==fresh)return true;
+                if(old==null||fresh==null)return false;
+                return java.util.Objects.equals(old.name,fresh.name)
+                    &&java.util.Objects.equals(old.logo,fresh.logo)
+                    &&java.util.Objects.equals(old.group,fresh.group)
+                    &&java.util.Objects.equals(old.url,fresh.url);
+            }
+        },false);
         items.clear();
-        if(values!=null) items.addAll(values);
-        notifyDataSetChanged();
+        items.addAll(next);
+        diff.dispatchUpdatesTo(this);
     }
 
     @Override public long getItemId(int position) {
@@ -166,10 +188,10 @@ final class CatalogRecyclerAdapter extends RecyclerView.Adapter<CatalogRecyclerA
         holder.favorite.setOnLongClickListener(v->{if(favoriteLongAction!=null&&entry!=null)favoriteLongAction.onLongPress(entry);return true;});
         holder.artwork.setImageDrawable(background(0xFF0D141D,9));
         if(entry!=null&&entry.logo!=null&&!entry.logo.isEmpty()){
-            Glide.with(context).load(entry.logo).override(dp(420),dp(116)).fitCenter().dontAnimate()
+            Glide.with(holder.artwork).load(entry.logo).override(dp(256),dp(96)).fitCenter().dontAnimate()
                 .placeholder(background(0xFF0D141D,9)).error(background(0xFF0D141D,9)).into(holder.artwork);
         } else {
-            Glide.with(context).clear(holder.artwork);
+            Glide.with(holder.artwork).clear(holder.artwork);
         }
     }
 
@@ -189,7 +211,7 @@ final class CatalogRecyclerAdapter extends RecyclerView.Adapter<CatalogRecyclerA
     void setFavoriteStateProvider(FavoriteStateProvider provider){favoriteStateProvider=provider;}
 
     @Override public void onViewRecycled(Holder holder) {
-        Glide.with(context).clear(holder.artwork);
+        Glide.with(holder.artwork).clear(holder.artwork);
         holder.item=null;
         super.onViewRecycled(holder);
     }
