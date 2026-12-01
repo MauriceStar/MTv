@@ -24,6 +24,8 @@ public final class AssistantIntentRouter {
         String target=q;
         String[] prefixes={"s il te plait ","stp ","ouvre ","affiche ","va dans ","va sur ","montre moi ","montre ","accede a "};
         for(String prefix:prefixes)if(target.startsWith(prefix)){target=target.substring(prefix.length()).trim();break;}
+        String[] articles={"les ","le ","la ","l ","mes "};
+        for(String article:articles)if(target.startsWith(article)){target=target.substring(article.length()).trim();break;}
         String[][] sections={
             {"TV EN DIRECT","tv en direct","television","chaines","chaine","live tv"},
             {"FILMS","films","film"},{"SÉRIES","series","serie"},{"ANIMÉS","animes","anime","dessins animes"},
