@@ -445,7 +445,7 @@ private String[] progressiveSearchTokens=new String[0];
         LinearLayout top=row();content.addView(top,new LinearLayout.LayoutParams(-1,dp(58)));
         heading=text("",1,Color.TRANSPARENT,false);heading.setVisibility(View.GONE);top.addView(heading,new LinearLayout.LayoutParams(0,0));
         search=new EditText(this);search.setId(View.generateViewId());search.setSingleLine(true);search.setTextSize(14);search.setHintTextColor(MUTED);search.setTextColor(Color.WHITE);search.setHint("⌕  Rechercher un contenu…");search.setPadding(dp(14),0,dp(14),0);search.setBackground(bg(CARD,12));top.addView(search,new LinearLayout.LayoutParams(0,dp(44),1f));
-        TextView voiceButton=text("🎙",22,Color.WHITE,true);voiceButton.setGravity(Gravity.CENTER);voiceButton.setContentDescription("Recherche vocale et assistant MTv");voiceButton.setFocusable(true);voiceButton.setClickable(true);voiceButton.setId(View.generateViewId());voiceButton.setBackground(bg(CARD,12));LinearLayout.LayoutParams voiceParams=new LinearLayout.LayoutParams(dp(48),dp(44));voiceParams.leftMargin=dp(8);top.addView(voiceButton,voiceParams);voiceButton.setNextFocusLeftId(search.getId());search.setNextFocusRightId(voiceButton.getId());voiceButton.setOnClickListener(v->requestVoiceSearch());voiceButton.setOnFocusChangeListener((v,focused)->{GradientDrawable d=bg(focused?PANEL:CARD,12);if(focused)d.setStroke(dp(2),FOCUS_GOLD);v.setBackground(d);});
+        TextView voiceButton=text("🎙",22,Color.WHITE,true);voiceButton.setGravity(Gravity.CENTER);voiceButton.setContentDescription("Recherche vocale et assistant MTv");voiceButton.setFocusable(true);voiceButton.setClickable(true);voiceButton.setId(View.generateViewId());voiceButton.setBackground(bg(CARD,12));LinearLayout.LayoutParams voiceParams=new LinearLayout.LayoutParams(dp(48),dp(44));voiceParams.leftMargin=dp(8);top.addView(voiceButton,voiceParams);voiceButton.setNextFocusLeftId(search.getId());search.setNextFocusRightId(voiceButton.getId());voiceButton.setOnClickListener(v->showAssistantDialog());voiceButton.setOnFocusChangeListener((v,focused)->{GradientDrawable d=bg(focused?PANEL:CARD,12);if(focused)d.setStroke(dp(2),FOCUS_GOLD);v.setBackground(d);});
         // Configure le focus D-pad uniquement après la création du champ de recherche.
         for(int i=0;i<sidebar.getChildCount();i++){
             View v=sidebar.getChildAt(i);
@@ -563,6 +563,32 @@ private String[] progressiveSearchTokens=new String[0];
     private void updateChips(){if(chips==null)return;chips.removeAllViews();if(chipScroll!=null)chipScroll.setVisibility(section.equals("ACCUEIL")?View.GONE:View.VISIBLE);String[] opts;if(section.equals("FAVORIS")){ArrayList<String> values=new ArrayList<>();values.add("Tout");values.addAll(favoriteGroups.keySet());values.add("＋ Créer une liste");opts=values.toArray(new String[0]);}else opts=new String[]{"Tout","Afrique","Europe","Asie","Amérique du Nord","Amérique du Sud","Océanie","France","Togo","Bénin","Côte d’Ivoire","Ghana","Nigeria","Sénégal","Cameroun","Congo","RDC","Afrique du Sud","Maroc","Algérie","Tunisie","Égypte","Kenya","Ouganda","Tanzanie","Éthiopie","Rwanda","Zambie","Royaume-Uni","Allemagne","Espagne","Italie","Portugal","Belgique","Pays-Bas","Suisse","Autriche","Suède","Norvège","Danemark","Grèce","Pologne","Russie","USA","Canada","Mexique","Brésil","Argentine","Colombie","Chili","Pérou","Uruguay","Équateur","Inde","Chine","Japon","Corée du Sud","Pakistan","Bangladesh","Indonésie","Philippines","Thaïlande","Vietnam","Malaisie","Singapour","Turquie","Arabie saoudite","Émirats arabes unis","Australie","Nouvelle-Zélande","Fidji","Papouasie-Nouvelle-Guinée"};int previousId=View.NO_ID;for(String value:opts){final String filter=value;TextView c=text(value,12,activeFilter.equals(value)?Color.WHITE:0xFFB8C4D8,true);c.setGravity(Gravity.CENTER);c.setPadding(dp(15),0,dp(15),0);c.setBackground(bg(activeFilter.equals(value)?ACCENT:CARD,18));c.setFocusable(true);c.setFocusableInTouchMode(true);c.setClickable(true);c.setId(View.generateViewId());c.setNextFocusUpId(search.getId());if(previousId!=View.NO_ID)c.setNextFocusLeftId(previousId);if(previousId!=View.NO_ID)chips.getChildAt(chips.getChildCount()-1).setNextFocusRightId(c.getId());previousId=c.getId();c.setOnFocusChangeListener((v,focus)->{if(focus){if(filter.equals(activeFilter)){GradientDrawable d=bg(ACCENT,18);d.setStroke(dp(2),FOCUS_GOLD);v.setBackground(d);((TextView)v).setTextColor(Color.WHITE);}else{GradientDrawable d=bg(FOCUS_GOLD,18);d.setStroke(dp(2),FOCUS_RED);v.setBackground(d);((TextView)v).setTextColor(0xFF21180D);}Rect rect=new Rect();v.getDrawingRect(rect);chipScroll.requestChildRectangleOnScreen(v,rect,true);}else{v.setBackground(bg(filter.equals(activeFilter)?ACCENT:CARD,18));((TextView)v).setTextColor(filter.equals(activeFilter)?Color.WHITE:0xFFB8C4D8);}});c.setOnKeyListener((v,keyCode,event)->{if(event.getAction()!=KeyEvent.ACTION_DOWN)return false;if(keyCode==KeyEvent.KEYCODE_DPAD_CENTER||keyCode==KeyEvent.KEYCODE_ENTER){v.performClick();return true;}if(keyCode==KeyEvent.KEYCODE_DPAD_RIGHT||keyCode==KeyEvent.KEYCODE_DPAD_LEFT){int idx=chips.indexOfChild(v),next=idx+(keyCode==KeyEvent.KEYCODE_DPAD_RIGHT?1:-1);if(next>=0&&next<chips.getChildCount()){chips.getChildAt(next).requestFocus();return true;}}if(keyCode==KeyEvent.KEYCODE_DPAD_DOWN){focusFirstCatalogItem();return true;}return false;});LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,dp(38));p.rightMargin=dp(8);chips.addView(c,p);c.setOnClickListener(v->{if(section.equals("FAVORIS")&&filter.equals("＋ Créer une liste")){showCreateFavoriteGroup();return;}activeFilter=filter;maxRenderItems=120;updateChips();renderList();for(int i=0;i<chips.getChildCount();i++){View selected=chips.getChildAt(i);if(selected instanceof TextView&&filter.equals(((TextView)selected).getText().toString())){selected.requestFocus();break;}}});}search.setNextFocusDownId(chips.getChildAt(0).getId());}
 
 
+
+    private void showAssistantDialog(){
+        final EditText commandInput=new EditText(this);
+        commandInput.setSingleLine(true);
+        commandInput.setTextColor(Color.WHITE);
+        commandInput.setHintTextColor(MUTED);
+        commandInput.setHint("Ex. : cherche France 24");
+        commandInput.setTextSize(16);
+        commandInput.setPadding(dp(14),dp(10),dp(14),dp(10));
+        commandInput.setBackground(bg(CARD,12));
+        TextView guidance=text("Je peux rechercher une chaîne ou un contenu, ouvrir une rubrique et consulter le diagnostic AutoPilot. Saisis une demande ou utilise le microphone.",13,MUTED,false);
+        guidance.setPadding(0,0,0,dp(12));
+        LinearLayout panel=column();
+        panel.setPadding(dp(20),dp(8),dp(20),dp(4));
+        panel.addView(guidance,new LinearLayout.LayoutParams(-1,-2));
+        panel.addView(commandInput,new LinearLayout.LayoutParams(-1,dp(52)));
+        new AlertDialog.Builder(this)
+            .setTitle("Assistant intelligent MTv")
+            .setView(panel)
+            .setNeutralButton("🎙 Parler",(dialog,which)->requestVoiceSearch())
+            .setNegativeButton("Fermer",null)
+            .setPositiveButton("Envoyer",(dialog,which)->{
+                String value=commandInput.getText()==null?"":commandInput.getText().toString().trim();
+                if(!value.isEmpty())handleAssistantInput(value);
+            }).show();
+    }
 
     private static final int REQUEST_MT_VOICE_PERMISSION=7421;
     private static final int REQUEST_MT_VOICE_INPUT=7422;
