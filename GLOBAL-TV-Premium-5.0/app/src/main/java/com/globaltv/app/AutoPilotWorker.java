@@ -105,7 +105,7 @@ public final class AutoPilotWorker extends Worker {
         int usedMb = (int) ((Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) / (1024L * 1024L));
         int maxMb = (int) (Runtime.getRuntime().maxMemory() / (1024L * 1024L));
         String report = String.format(Locale.getDefault(),
-            "%d/%d playlist(s) accessibles • %d/%d flux échantillonnés accessibles • XMLTV : %s • réparations automatiques : %d • échecs après 2 essais : %d • mémoire Java : %d/%d Mo",
+            "%d/%d playlist(s) accessibles • %d/%d flux échantillonnés accessibles • XMLTV : %s • réparations automatiques : %d • échecs non rétablis : %d • mémoire Java : %d/%d Mo",
             sourceOk, sourceCount, streamOk, streamChecked, epgStatus, autoRecovered, persistentFailures, usedMb, maxMb);
         StringBuilder detailText = new StringBuilder();
         for (String line : details) {
