@@ -564,6 +564,8 @@ private String[] progressiveSearchTokens=new String[0];
 
 
 
+    private final AssistantConversationMemory assistantMemory=new AssistantConversationMemory();
+
     private void showAssistantDialog(){
         final EditText commandInput=new EditText(this);
         commandInput.setSingleLine(true);
@@ -573,7 +575,7 @@ private String[] progressiveSearchTokens=new String[0];
         commandInput.setTextSize(16);
         commandInput.setPadding(dp(14),dp(10),dp(14),dp(10));
         commandInput.setBackground(bg(CARD,12));
-        TextView guidance=text("Je peux rechercher une chaîne ou un contenu, ouvrir une rubrique et consulter le diagnostic AutoPilot. Saisis une demande ou utilise le microphone.",13,MUTED,false);
+        TextView guidance=text("Je peux rechercher une chaîne ou un contenu, ouvrir une rubrique et consulter le diagnostic AutoPilot.\n\n"+assistantMemory.getContextHint()+"\n\nDernières demandes :\n"+assistantMemory.getRecentTurns(),13,MUTED,false);
         guidance.setPadding(0,0,0,dp(12));
         LinearLayout panel=column();
         panel.setPadding(dp(20),dp(8),dp(20),dp(4));
@@ -629,7 +631,9 @@ private String[] progressiveSearchTokens=new String[0];
         }
     }
     private void handleAssistantInput(String spoken){
-        AssistantIntentRouter.Result result=AssistantIntentRouter.interpret(spoken);
+        String resolved=assistantMemory.resolve(spoken);
+        AssistantIntentRouter.Result result=AssistantIntentRouter.interpret(resolved);
+        assistantMemory.remember(spoken,result);
         if(result.type==AssistantIntentRouter.NAVIGATE){
             navigateTo(result.value);Toast.makeText(this,"Rubrique : "+result.value,Toast.LENGTH_SHORT).show();
         }else if(result.type==AssistantIntentRouter.SEARCH){
