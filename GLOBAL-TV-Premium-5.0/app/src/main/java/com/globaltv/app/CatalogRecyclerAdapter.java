@@ -50,8 +50,9 @@ final class CatalogRecyclerAdapter extends RecyclerView.Adapter<CatalogRecyclerA
 
     private static final class FocusSnapshot {
         final String url;
+        final int previousPosition;
         final boolean favoriteFocused;
-        FocusSnapshot(String url,boolean favoriteFocused){this.url=url;this.favoriteFocused=favoriteFocused;}
+        FocusSnapshot(String url,int previousPosition,boolean favoriteFocused){this.url=url;this.previousPosition=previousPosition;this.favoriteFocused=favoriteFocused;}
     }
 
     @Override public void onAttachedToRecyclerView(RecyclerView recyclerView){
@@ -107,7 +108,7 @@ final class CatalogRecyclerAdapter extends RecyclerView.Adapter<CatalogRecyclerA
                 items.clear();
                 items.addAll(next);
                 diff.dispatchUpdatesTo(this);
-                if(focusSnapshot!=null&&containsUrl(next,focusSnapshot.url))
+                if(focusSnapshot!=null&&!next.isEmpty())
                     restoreFocusedEntry(focusSnapshot,0);
             });
         });
@@ -250,8 +251,10 @@ final class CatalogRecyclerAdapter extends RecyclerView.Adapter<CatalogRecyclerA
         Object tag=direct.getTag();
         if(!(tag instanceof String)||((String)tag).isEmpty())return null;
         RecyclerView.ViewHolder holder=recycler.getChildViewHolder(direct);
+        int previousPosition=recycler.getChildAdapterPosition(direct);
+        if(previousPosition==RecyclerView.NO_POSITION)return null;
         boolean favorite=holder instanceof Holder&&focused==((Holder)holder).favorite;
-        return new FocusSnapshot((String)tag,favorite);
+        return new FocusSnapshot((String)tag,previousPosition,favorite);
     }
 
     private boolean containsUrl(List<MainActivity.MediaEntry> values,String url){
@@ -273,6 +276,7 @@ final class CatalogRecyclerAdapter extends RecyclerView.Adapter<CatalogRecyclerA
                 MainActivity.MediaEntry entry=items.get(i);
                 if(entry!=null&&snapshot.url.equals(entry.url)){position=i;break;}
             }
+            if(position<0&&!items.isEmpty())position=Math.min(snapshot.previousPosition,items.size()-1);
             if(position<0)return;
             RecyclerView.ViewHolder holder=recycler.findViewHolderForAdapterPosition(position);
             if(holder instanceof Holder){
