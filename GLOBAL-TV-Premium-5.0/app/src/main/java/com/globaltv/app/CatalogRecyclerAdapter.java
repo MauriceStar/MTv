@@ -46,6 +46,23 @@ final class CatalogRecyclerAdapter extends RecyclerView.Adapter<CatalogRecyclerA
     private final Handler mainHandler=new Handler(Looper.getMainLooper());
     private volatile int submitGeneration=0;
     private FavoriteStateProvider favoriteStateProvider;
+    private RecyclerView attachedRecyclerView;
+
+    private static final class FocusSnapshot {
+        final String url;
+        final boolean favoriteFocused;
+        FocusSnapshot(String url,boolean favoriteFocused){this.url=url;this.favoriteFocused=favoriteFocused;}
+    }
+
+    @Override public void onAttachedToRecyclerView(RecyclerView recyclerView){
+        super.onAttachedToRecyclerView(recyclerView);
+        attachedRecyclerView=recyclerView;
+    }
+
+    @Override public void onDetachedFromRecyclerView(RecyclerView recyclerView){
+        if(attachedRecyclerView==recyclerView)attachedRecyclerView=null;
+        super.onDetachedFromRecyclerView(recyclerView);
+    }
 
     CatalogRecyclerAdapter(Context context, int accent, EntryAction entryAction, FavoriteAction favoriteAction,
                            FavoriteLongAction favoriteLongAction, DetailProvider detailProvider) {
@@ -63,6 +80,7 @@ final class CatalogRecyclerAdapter extends RecyclerView.Adapter<CatalogRecyclerA
         if(values!=null)next.addAll(values);
         if(items.equals(next))return;
         final ArrayList<MainActivity.MediaEntry> previous=new ArrayList<>(items);
+        final FocusSnapshot focusSnapshot=captureFocusedEntry();
         final int generation=++submitGeneration;
         DIFF_EXECUTOR.execute(()->{
             if(generation!=submitGeneration)return;
@@ -89,6 +107,8 @@ final class CatalogRecyclerAdapter extends RecyclerView.Adapter<CatalogRecyclerA
                 items.clear();
                 items.addAll(next);
                 diff.dispatchUpdatesTo(this);
+                if(focusSnapshot!=null&&containsUrl(next,focusSnapshot.url))
+                    restoreFocusedEntry(focusSnapshot,0);
             });
         });
     }
@@ -214,6 +234,64 @@ final class CatalogRecyclerAdapter extends RecyclerView.Adapter<CatalogRecyclerA
         } else {
             Glide.with(holder.artwork).clear(holder.artwork);
         }
+    }
+
+    private FocusSnapshot captureFocusedEntry(){
+        RecyclerView recycler=attachedRecyclerView;
+        if(recycler==null)return null;
+        View focused=recycler.findFocus();
+        if(focused==null)return null;
+        View direct=focused;
+        while(direct.getParent()!=recycler){
+            android.view.ViewParent parent=direct.getParent();
+            if(!(parent instanceof View))return null;
+            direct=(View)parent;
+        }
+        Object tag=direct.getTag();
+        if(!(tag instanceof String)||((String)tag).isEmpty())return null;
+        RecyclerView.ViewHolder holder=recycler.getChildViewHolder(direct);
+        boolean favorite=holder instanceof Holder&&focused==((Holder)holder).favorite;
+        return new FocusSnapshot((String)tag,favorite);
+    }
+
+    private boolean containsUrl(List<MainActivity.MediaEntry> values,String url){
+        if(url==null)return false;
+        for(MainActivity.MediaEntry entry:values)
+            if(entry!=null&&url.equals(entry.url))return true;
+        return false;
+    }
+
+    private void restoreFocusedEntry(FocusSnapshot snapshot,int attempt){
+        RecyclerView recycler=attachedRecyclerView;
+        if(recycler==null||snapshot==null||attempt>=4)return;
+        recycler.postOnAnimation(()->{
+            if(attachedRecyclerView!=recycler)return;
+            View rootFocus=recycler.getRootView().findFocus();
+            if(rootFocus!=null&&!isDescendantOf(rootFocus,recycler))return;
+            int position=-1;
+            for(int i=0;i<items.size();i++){
+                MainActivity.MediaEntry entry=items.get(i);
+                if(entry!=null&&snapshot.url.equals(entry.url)){position=i;break;}
+            }
+            if(position<0)return;
+            RecyclerView.ViewHolder holder=recycler.findViewHolderForAdapterPosition(position);
+            if(holder instanceof Holder){
+                View target=snapshot.favoriteFocused?((Holder)holder).favorite:holder.itemView;
+                if(!target.hasFocus())target.requestFocus();
+            }else{
+                recycler.scrollToPosition(position);
+                restoreFocusedEntry(snapshot,attempt+1);
+            }
+        });
+    }
+
+    private boolean isDescendantOf(View view,ViewGroup ancestor){
+        android.view.ViewParent parent=view;
+        while(parent instanceof View){
+            if(parent==ancestor)return true;
+            parent=parent.getParent();
+        }
+        return false;
     }
 
     private boolean focusCardAt(Holder source,int targetPosition){
