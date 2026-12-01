@@ -565,6 +565,7 @@ private String[] progressiveSearchTokens=new String[0];
 
 
     private final AssistantConversationMemory assistantMemory=new AssistantConversationMemory();
+    private volatile boolean assistantFrenchOnly=false,assistantSportsOnly=false,assistantAvailableOnly=false;
 
     private void showAssistantDialog(){
         final EditText commandInput=new EditText(this);
@@ -634,10 +635,15 @@ private String[] progressiveSearchTokens=new String[0];
         String resolved=assistantMemory.resolve(spoken);
         AssistantIntentRouter.Result result=AssistantIntentRouter.interpret(resolved);
         assistantMemory.remember(spoken,result);
-        if(result.type==AssistantIntentRouter.NAVIGATE){
+        if(result.type==AssistantIntentRouter.SEARCH){
+            AssistantSearchCriteria criteria=AssistantSearchCriteria.parse(result.value);
+            assistantFrenchOnly=criteria.frenchOnly;
+            assistantSportsOnly=criteria.sportsOnly;
+            assistantAvailableOnly=criteria.availableOnly;
+            search.setText(criteria.query.isEmpty()?result.value:criteria.query);
+            search.setSelection(search.length());maxRenderItems=120;renderList();
+        }else if(result.type==AssistantIntentRouter.NAVIGATE){
             navigateTo(result.value);Toast.makeText(this,"Rubrique : "+result.value,Toast.LENGTH_SHORT).show();
-        }else if(result.type==AssistantIntentRouter.SEARCH){
-            search.setText(result.value);search.setSelection(search.length());maxRenderItems=120;renderList();
         }else if(result.type==AssistantIntentRouter.DIAGNOSTIC){
             new AlertDialog.Builder(this).setTitle("Assistant MTv • Diagnostic")
                 .setMessage(AutoPilotAdvisor.buildReport(this)).setPositiveButton("Fermer",null).show();
@@ -1815,12 +1821,13 @@ private boolean matchesAny(String value,String... terms){
         if(section.equals("ACCUEIL")&&query.isEmpty()){catalogRequestId++;showLinearCatalog();renderHome();return;}
         final String targetRenderKey=section+"\\u001F"+activeFilter+"\\u001F"+activeProfile+"\\u001F"+query;
         if(!targetRenderKey.equals(lastRenderedCatalogKey)||catalogAdapter.getItemCount()==0)showCatalogLoading();else showVirtualCatalog();
-        if(!query.isEmpty())requestDatabaseSearch(query);else{databaseSearchRequestId++;databaseSearchQuery="";databaseSearchResults.clear();}
+        if(!query.isEmpty()&&!query.equals("__assistant_filters__"))requestDatabaseSearch(query);else{databaseSearchRequestId++;databaseSearchQuery="";databaseSearchResults.clear();}
         final int request=++catalogRequestId;
         final String sectionSnapshot=section;
         final String filterSnapshot=activeFilter;
         final String profileSnapshot=activeProfile;
         final boolean universalSearch=!query.isEmpty();
+        final boolean frenchOnly=assistantFrenchOnly,sportsOnly=assistantSportsOnly,availableOnly=assistantAvailableOnly;
         if(!universalSearch)requestProgressiveCategoryScan(sectionSnapshot);
         List<MediaEntry> source=sectionSnapshot.equals("MTV")?mtvCatalogSnapshot:catalogSnapshot;
         // catalogSnapshot / mtvCatalogSnapshot are immutable published snapshots: reuse them instead of copying up to 30,000 entries on every render.
@@ -1848,14 +1855,14 @@ private boolean matchesAny(String value,String... terms){
                     if(entry==null||entry.url==null||entry.url.isEmpty())continue;
                     if(PROFILE_CHILD.equals(profileSnapshot)&&isAdultEntry(entry))continue;
                     if(!seenEntries.add(catalogSearchIdentity(entry)))continue;
-                    if(matchesUniversalSearch(entry,query)){boolean french=isFrenchLanguageEntry(entry),knownPlayable=recentSnapshot.contains(entry.url);if(french){if(knownPlayable)frenchPlayable.add(entry);else frenchUnverified.add(entry);}else{if(knownPlayable)otherPlayable.add(entry);else otherUnverified.add(entry);}}
+                    if(matchesUniversalSearch(entry,query)&&matchesAssistantSearchFilters(entry,frenchOnly,sportsOnly,availableOnly,recentSnapshot)){boolean french=isFrenchLanguageEntry(entry),knownPlayable=recentSnapshot.contains(entry.url);if(french){if(knownPlayable)frenchPlayable.add(entry);else frenchUnverified.add(entry);}else{if(knownPlayable)otherPlayable.add(entry);else otherUnverified.add(entry);}}
                 }
                 for(MediaEntry entry:databaseSnapshot){
                     if((++scanned&127)==0&&(request!=catalogRequestId||destroyed))return;
                     if(entry==null||entry.url==null||entry.url.isEmpty())continue;
                     if(PROFILE_CHILD.equals(profileSnapshot)&&isAdultEntry(entry))continue;
                     if(!seenEntries.add(catalogSearchIdentity(entry)))continue;
-                    if(matchesUniversalSearch(entry,query)){boolean french=isFrenchLanguageEntry(entry),knownPlayable=recentSnapshot.contains(entry.url);if(french){if(knownPlayable)frenchPlayable.add(entry);else frenchUnverified.add(entry);}else{if(knownPlayable)otherPlayable.add(entry);else otherUnverified.add(entry);}}
+                    if(matchesUniversalSearch(entry,query)&&matchesAssistantSearchFilters(entry,frenchOnly,sportsOnly,availableOnly,recentSnapshot)){boolean french=isFrenchLanguageEntry(entry),knownPlayable=recentSnapshot.contains(entry.url);if(french){if(knownPlayable)frenchPlayable.add(entry);else frenchUnverified.add(entry);}else{if(knownPlayable)otherPlayable.add(entry);else otherUnverified.add(entry);}}
                 }
                 visible=new ArrayList<>(frenchPlayable.size()+frenchUnverified.size()+otherPlayable.size()+otherUnverified.size());
                 visible.addAll(frenchPlayable);
@@ -2821,6 +2828,14 @@ private boolean matchesAny(String value,String... terms){
             (entry.group==null?"":entry.group)+separator+(entry.tvgId==null?"":entry.tvgId)+separator+
             (entry.type==null?"":entry.type);
     }
+    private boolean matchesAssistantSearchFilters(MediaEntry entry,boolean frenchOnly,boolean sportsOnly,boolean availableOnly,Set<String> playable){
+        if(entry==null)return false;
+        if(frenchOnly&&!isFrenchLanguageEntry(entry))return false;
+        if(sportsOnly&&!matchSection(entry,"SPORTS"))return false;
+        if(availableOnly&&(playable==null||!playable.contains(entry.url)))return false;
+        return true;
+    }
+
     private boolean matchesUniversalSearch(MediaEntry entry,String query){
         if(entry==null)return false;
         String identity=catalogSearchIdentity(entry);
@@ -2835,6 +2850,7 @@ private boolean matchesAny(String value,String... terms){
         }
         String current=epgLookupKey(findEpgProgram(epgNow,entry));
         String next=epgLookupKey(findEpgProgram(epgNext,entry));
+        if("__assistant_filters__".equals(query))return true;
         return matchesNormalizedSearchFields(query,base,current,next);
     }
     // Normalisation sans expressions régulières : appelée potentiellement des milliers de fois.
