@@ -363,11 +363,22 @@ final class CatalogRecyclerAdapter extends RecyclerView.Adapter<CatalogRecyclerA
         if(!(parent instanceof RecyclerView))return false;
         RecyclerView recycler=(RecyclerView)parent;
         recycler.scrollToPosition(targetPosition);
-        recycler.postOnAnimation(()->{
-            RecyclerView.ViewHolder target=recycler.findViewHolderForAdapterPosition(targetPosition);
-            if(target instanceof Holder)((Holder)target).playlist.requestFocus();
-        });
+        requestPlaylistFocusAfterLayout(recycler,targetPosition,0);
         return true;
+    }
+
+    private void requestPlaylistFocusAfterLayout(RecyclerView recycler,int position,int attempt){
+        if(recycler==null||position<0||position>=items.size()||attempt>=4)return;
+        recycler.postOnAnimation(()->{
+            if(position<0||position>=items.size())return;
+            RecyclerView.ViewHolder target=recycler.findViewHolderForAdapterPosition(position);
+            if(target instanceof Holder){
+                View playlist=((Holder)target).playlist;
+                if(!playlist.hasFocus())playlist.requestFocus();
+            }else{
+                requestPlaylistFocusAfterLayout(recycler,position,attempt+1);
+            }
+        });
     }
 
     private boolean focusCardAt(Holder source,int targetPosition){
