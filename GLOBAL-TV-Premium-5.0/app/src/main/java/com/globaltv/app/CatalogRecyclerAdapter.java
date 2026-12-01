@@ -18,8 +18,9 @@ import androidx.recyclerview.widget.DiffUtil;
 import com.bumptech.glide.Glide;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 /** Two-column, logo-forward catalogue cards optimized for TV remote navigation. */
 final class CatalogRecyclerAdapter extends RecyclerView.Adapter<CatalogRecyclerAdapter.Holder> {
@@ -36,7 +37,12 @@ final class CatalogRecyclerAdapter extends RecyclerView.Adapter<CatalogRecyclerA
     private final DetailProvider detailProvider;
     private final int accent;
     private final ArrayList<MainActivity.MediaEntry> items = new ArrayList<>();
-    private static final ExecutorService DIFF_EXECUTOR=Executors.newFixedThreadPool(2);
+    // Un seul calcul de diff à la fois et une seule tâche en attente : évite l'accumulation
+    // de rendus obsolètes lors des changements rapides de rubriques sur Android TV.
+    private static final ThreadPoolExecutor DIFF_EXECUTOR=new ThreadPoolExecutor(
+        1,1,30L,TimeUnit.SECONDS,new ArrayBlockingQueue<Runnable>(1),
+        r->{Thread t=new Thread(r,"globaltv-catalog-diff");t.setPriority(Thread.NORM_PRIORITY-1);return t;},
+        new ThreadPoolExecutor.DiscardOldestPolicy());
     private final Handler mainHandler=new Handler(Looper.getMainLooper());
     private volatile int submitGeneration=0;
     private FavoriteStateProvider favoriteStateProvider;
