@@ -550,7 +550,8 @@ private String[] progressiveSearchTokens=new String[0];
  if(isProtectedSection(target)&&!pinHash.isEmpty()&&!target.equals(parentalAuthorizedTarget)){requestParentalAccess(target);return;}
  if(target.equals(parentalAuthorizedTarget))parentalAuthorizedTarget="";
  if(playerFullscreen)togglePlayerExpanded();
- if("ACCUEIL".equals(target)&&player!=null){savePlaybackPosition();releasePlayer();resumePlaybackOnStart=false;}
+ // Ne pas conserver le lecteur sur les écrans qui ne présentent pas de catalogue de chaînes.
+ if(player!=null&&("ACCUEIL".equals(target)||"PARAMÈTRES".equals(target)||isWebSection(target))){savePlaybackPosition();releasePlayer();resumePlaybackOnStart=false;}
  if(webSectionFullscreen)setWebSectionFullscreen(false);
  section=target;refreshAllNavStyles();activeFilter="Tout";maxRenderItems=120;
  if(pendingSearch!=null){mainHandler.removeCallbacks(pendingSearch);pendingSearch=null;}
