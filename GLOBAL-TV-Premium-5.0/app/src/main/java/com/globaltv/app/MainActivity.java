@@ -1920,7 +1920,13 @@ private boolean matchesAny(String value,String... terms){
         try{
             savePlaybackPosition();releasePlayer();currentEntry=c;
             androidx.media3.exoplayer.DefaultRenderersFactory renderersFactory=new androidx.media3.exoplayer.DefaultRenderersFactory(getApplicationContext()).setEnableDecoderFallback(true);
-            player=new ExoPlayer.Builder(getApplicationContext(),renderersFactory).build();
+            // Limite la mémoire tampon sur les TV Box modestes sans supprimer la marge nécessaire aux flux instables.
+            androidx.media3.exoplayer.LoadControl loadControl=new androidx.media3.exoplayer.DefaultLoadControl.Builder()
+                    .setBufferDurationsMs(12000,40000,1000,3000)
+                    .setTargetBufferBytes(24*1024*1024)
+                    .setPrioritizeTimeOverSizeThresholds(true)
+                    .build();
+            player=new ExoPlayer.Builder(getApplicationContext(),renderersFactory).setLoadControl(loadControl).build();
             playerView=new PlayerView(this);playerView.setPlayer(player);playerView.setUseController(true);playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_ZOOM);playerView.setBackgroundColor(Color.BLACK);
             GestureDetector playerGestures=new GestureDetector(this,new GestureDetector.SimpleOnGestureListener(){@Override public boolean onDown(android.view.MotionEvent e){return true;}@Override public boolean onDoubleTap(android.view.MotionEvent e){togglePlayerExpanded();return true;}});playerView.setOnTouchListener((v,event)->{playerGestures.onTouchEvent(event);return false;});
             playerToolbar=column();playerToolbar.setGravity(Gravity.CENTER);playerToolbar.setPadding(0,dp(3),0,dp(3));
@@ -1999,9 +2005,8 @@ private boolean matchesAny(String value,String... terms){
                                 if(!expectedUrl.equals(currentUrl))return;
                                 // Repositionner explicitement le média évite de rester bloqué
                                 // si Media3 a perdu son index pendant l'erreur réseau.
-                                activePlayer.seekTo(expectedIndex,0L);
-                                activePlayer.prepare();
-                                activePlayer.play();
+                                try{activePlayer.seekTo(expectedIndex,0L);activePlayer.prepare();activePlayer.play();}
+                                catch(RuntimeException retryError){android.util.Log.w("MTv-Player","Playback retry failed safely",retryError);}
                             };
                             mainHandler.postDelayed(pendingPlaybackRetry,retryDelay);
                             return;
@@ -2017,10 +2022,11 @@ private boolean matchesAny(String value,String... terms){
                         if(prefs!=null&&failedUrl!=null){String failedKey=key(failedUrl);prefs.edit().remove("position_"+failedKey).remove("duration_"+failedKey).apply();}
                         recordFailedStream(failedUrl);
                         if(nextIndex>=0){
-                            activePlayer.seekTo(nextIndex,0L);activePlayer.prepare();activePlayer.play();
+                            try{activePlayer.seekTo(nextIndex,0L);activePlayer.prepare();activePlayer.play();}
+                            catch(RuntimeException advanceError){android.util.Log.w("MTv-Player","Unable to advance after failed stream",advanceError);if(status!=null)status.setText("Impossible de passer à la chaîne suivante.");}
                         }else{
-                            activePlayer.stop();
-                            status.setText("Flux indisponible • aucune autre chaîne disponible dans cette rubrique.");
+                            try{activePlayer.stop();}catch(RuntimeException stopError){android.util.Log.w("MTv-Player","Unable to stop failed stream cleanly",stopError);}
+                            if(status!=null)status.setText("Flux indisponible • aucune autre chaîne disponible dans cette rubrique.");
                         }
                     });
                 }
