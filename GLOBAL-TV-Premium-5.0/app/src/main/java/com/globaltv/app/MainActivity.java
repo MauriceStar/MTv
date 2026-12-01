@@ -2350,6 +2350,12 @@ private boolean matchesAny(String value,String... terms){
             Set<String> urls=prefs.getStringSet(profileFavoriteGroupKey(group),new HashSet<>());
             favoriteGroups.put(group,new LinkedHashSet<>(urls==null?new HashSet<>():urls));
         }
+        // Répare les anciennes listes : un favori de groupe doit aussi appartenir à la base générale.
+        boolean migrated=false;
+        for(Set<String> groupUrls:favoriteGroups.values())if(groupUrls!=null)for(String url:groupUrls){
+            if(url!=null&&!url.isEmpty()&&favorites.add(url))migrated=true;
+        }
+        if(migrated)prefs.edit().putStringSet(profileFavoritesKey(),new HashSet<>(favorites)).apply();
     }
     private void switchProfile(String next){
         if(next==null||next.equals(activeProfile))return;
@@ -2836,7 +2842,7 @@ private boolean matchesAny(String value,String... terms){
         }catch(Exception e){android.util.Log.w("MTv-Player","Unable to save playback position",e);}
     }
     private void showCreateFavoriteGroup(){EditText name=field("Nom de la liste");new AlertDialog.Builder(this).setTitle("Créer une liste de favoris").setView(name).setNegativeButton("Annuler",null).setPositiveButton("Créer",(d,w)->{String n=name.getText().toString().trim();if(n.isEmpty())return;if(favoriteGroups.containsKey(n)){Toast.makeText(this,"Cette liste existe déjà",Toast.LENGTH_SHORT).show();return;}favoriteGroups.put(n,new LinkedHashSet<>());prefs.edit().putStringSet(profileFavoriteGroupsKey(),new HashSet<>(favoriteGroups.keySet())).apply();activeFilter=n;updateChips();renderList();}).show();}
-    private void showAssignFavoriteGroup(MediaEntry entry){if(favoriteGroups.isEmpty()){Toast.makeText(this,"Crée d’abord une liste de favoris.",Toast.LENGTH_SHORT).show();return;}String[] names=favoriteGroups.keySet().toArray(new String[0]);new AlertDialog.Builder(this).setTitle("Ajouter à une liste").setItems(names,(d,i)->{Set<String> urls=favoriteGroups.get(names[i]);urls.add(entry.url);prefs.edit().putStringSet(profileFavoriteGroupKey(names[i]),new HashSet<>(urls)).apply();Toast.makeText(this,"Ajouté à "+names[i],Toast.LENGTH_SHORT).show();}).setNegativeButton("Annuler",null).show();}
+    private void showAssignFavoriteGroup(MediaEntry entry){if(entry==null||entry.url==null||entry.url.isEmpty())return;if(favoriteGroups.isEmpty()){Toast.makeText(this,"Crée d’abord une liste de favoris.",Toast.LENGTH_SHORT).show();return;}String[] names=favoriteGroups.keySet().toArray(new String[0]);new AlertDialog.Builder(this).setTitle("Choisir la playlist de destination").setMessage("La chaîne sera ajoutée à la liste sélectionnée et restera aussi disponible dans « Tout » des favoris.").setItems(names,(d,i)->{String groupName=names[i];Set<String> urls=favoriteGroups.get(groupName);if(urls==null){urls=new LinkedHashSet<>();favoriteGroups.put(groupName,urls);}boolean groupAdded=urls.add(entry.url);boolean generalAdded=favorites.add(entry.url);prefs.edit().putStringSet(profileFavoriteGroupKey(groupName),new HashSet<>(urls)).putStringSet(profileFavoritesKey(),new HashSet<>(favorites)).apply();if(section.equals("FAVORIS")){activeFilter=groupName;updateChips();renderList();}Toast.makeText(this,(groupAdded?"Chaîne ajoutée à « "+groupName+" »":"Cette chaîne est déjà dans « "+groupName+" »"),Toast.LENGTH_LONG).show();}).setNegativeButton("Annuler",null).show();}
     // Recherche multi-termes : les mots saisis sont normalisés une seule fois par requête.
     private void prepareSearchTokens(String query){
         String normalizedQuery=query==null?"":query.trim();
