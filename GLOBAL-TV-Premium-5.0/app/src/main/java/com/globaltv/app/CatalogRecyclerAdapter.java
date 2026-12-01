@@ -214,9 +214,9 @@ final class CatalogRecyclerAdapter extends RecyclerView.Adapter<CatalogRecyclerA
             if(adapterPosition==RecyclerView.NO_POSITION)return false;
             if(keyCode==KeyEvent.KEYCODE_DPAD_CENTER||keyCode==KeyEvent.KEYCODE_ENTER){v.performClick();return true;}
             if(keyCode==KeyEvent.KEYCODE_DPAD_UP){holder.root.requestFocus();return true;}
-            if(keyCode==KeyEvent.KEYCODE_DPAD_LEFT&&adapterPosition%2==1)return focusCardAt(holder,adapterPosition-1);
-            if(keyCode==KeyEvent.KEYCODE_DPAD_RIGHT&&adapterPosition%2==0&&adapterPosition+1<items.size())return focusCardAt(holder,adapterPosition+1);
-            if(keyCode==KeyEvent.KEYCODE_DPAD_DOWN&&adapterPosition+2<items.size())return focusCardAt(holder,adapterPosition+2);
+            if(keyCode==KeyEvent.KEYCODE_DPAD_LEFT&&adapterPosition%2==1)return focusFavoriteAt(holder,adapterPosition-1);
+            if(keyCode==KeyEvent.KEYCODE_DPAD_RIGHT&&adapterPosition%2==0&&adapterPosition+1<items.size())return focusFavoriteAt(holder,adapterPosition+1);
+            if(keyCode==KeyEvent.KEYCODE_DPAD_DOWN&&adapterPosition+2<items.size())return focusFavoriteAt(holder,adapterPosition+2);
             return false;
         });
         holder.root.setOnClickListener(v->{if(entryAction!=null&&entry!=null)entryAction.onEntry(entry);});
@@ -296,6 +296,31 @@ final class CatalogRecyclerAdapter extends RecyclerView.Adapter<CatalogRecyclerA
             parent=parent.getParent();
         }
         return false;
+    }
+
+    // Conserve le focus sur les commandes Favoris lors des déplacements dans la grille 2 colonnes.
+    private boolean focusFavoriteAt(Holder source,int targetPosition){
+        if(targetPosition<0||targetPosition>=items.size())return false;
+        android.view.ViewParent parent=source.itemView.getParent();
+        if(!(parent instanceof RecyclerView))return false;
+        RecyclerView recycler=(RecyclerView)parent;
+        recycler.scrollToPosition(targetPosition);
+        requestFavoriteFocusAfterLayout(recycler,targetPosition,0);
+        return true;
+    }
+
+    private void requestFavoriteFocusAfterLayout(RecyclerView recycler,int position,int attempt){
+        if(recycler==null||position<0||position>=items.size()||attempt>=4)return;
+        recycler.postOnAnimation(()->{
+            if(position<0||position>=items.size())return;
+            RecyclerView.ViewHolder target=recycler.findViewHolderForAdapterPosition(position);
+            if(target instanceof Holder){
+                View favorite=((Holder)target).favorite;
+                if(!favorite.hasFocus())favorite.requestFocus();
+            }else{
+                requestFavoriteFocusAfterLayout(recycler,position,attempt+1);
+            }
+        });
     }
 
     private boolean focusCardAt(Holder source,int targetPosition){
