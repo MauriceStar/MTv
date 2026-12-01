@@ -1447,25 +1447,40 @@ private boolean matchesAny(String value,String... terms){
             }).show();
     }
 
-    private boolean isNetworkConnected(){
+    private android.net.NetworkCapabilities getActiveNetworkCapabilities(){
         try{
             android.net.ConnectivityManager manager=(android.net.ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
-            android.net.NetworkInfo info=manager==null?null:manager.getActiveNetworkInfo();
-            return info!=null&&info.isConnected();
-        }catch(Exception ignored){return false;}
+            android.net.Network active=manager==null?null:manager.getActiveNetwork();
+            return active==null||manager==null?null:manager.getNetworkCapabilities(active);
+        }catch(Exception ignored){return null;}
+    }
+    private boolean isNetworkConnected(){
+        android.net.NetworkCapabilities caps=getActiveNetworkCapabilities();
+        return caps!=null&&caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            &&caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED);
     }
     private int getWifiSignalPercent(){
         try{
-            android.net.ConnectivityManager manager=(android.net.ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
-            android.net.NetworkInfo active=manager==null?null:manager.getActiveNetworkInfo();
-            if(active==null||!active.isConnected())return -2;
-            if(active.getType()!=android.net.ConnectivityManager.TYPE_WIFI)return -1;
-            android.net.wifi.WifiManager wifi=(android.net.wifi.WifiManager)getApplicationContext().getSystemService(WIFI_SERVICE);
-            android.net.wifi.WifiInfo info=wifi==null?null:wifi.getConnectionInfo();
-            if(info==null)return -1;
-            int rssi=info.getRssi();
-            if(rssi<=-127||rssi>0)return -1;
-            return Math.max(0,Math.min(100,(rssi+100)*2));
+            android.net.NetworkCapabilities caps=getActiveNetworkCapabilities();
+            if(caps==null||!caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                ||!caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED))return -2;
+            if(caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)){
+                android.net.wifi.WifiManager wifi=(android.net.wifi.WifiManager)getApplicationContext().getSystemService(WIFI_SERVICE);
+                android.net.wifi.WifiInfo info=wifi==null?null:wifi.getConnectionInfo();
+                if(info!=null){
+                    int rssi=info.getRssi();
+                    if(rssi>-127&&rssi<=0)return Math.max(0,Math.min(100,(rssi+100)*2));
+                }
+            }
+            // Pour Ethernet ou réseau mobile, utiliser le débit descendant annoncé
+            // par Android comme estimation, sans lancer de test de débit coûteux.
+            int downstream=caps.getLinkDownstreamBandwidthKbps();
+            if(downstream<=0)return -1;
+            if(downstream<1000)return 15;
+            if(downstream<3000)return 30;
+            if(downstream<8000)return 50;
+            if(downstream<20000)return 70;
+            return 90;
         }catch(Exception ignored){return -1;}
     }
     private String networkQualityLabel(int percent){
