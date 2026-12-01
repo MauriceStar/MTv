@@ -166,7 +166,7 @@ final class CatalogRecyclerAdapter extends RecyclerView.Adapter<CatalogRecyclerA
         favorite.setFocusable(true);
         favorite.setClickable(true);
         favorite.setBackground(background(0xFF202B37,8));
-        favorite.setContentDescription("Ajouter aux favoris");
+        favorite.setContentDescription("Ajouter aux favoris. Maintenir pour choisir une playlist.");
         LinearLayout.LayoutParams favoriteParams=new LinearLayout.LayoutParams(dp(42),dp(30));
         favoriteParams.gravity=Gravity.END;
         favoriteParams.topMargin=dp(2);
@@ -184,7 +184,7 @@ final class CatalogRecyclerAdapter extends RecyclerView.Adapter<CatalogRecyclerA
         holder.detail.setText(entry==null||detailProvider==null?"":detailProvider.detail(entry));
         boolean saved=entry!=null&&favoriteStateProvider!=null&&favoriteStateProvider.isFavorite(entry);
         holder.favorite.setText(saved?"♥":"♡");
-        holder.favorite.setContentDescription(saved?"Retirer des favoris":"Ajouter aux favoris");
+        holder.favorite.setContentDescription(saved?"Retirer des favoris":"Ajouter aux favoris. Maintenir pour choisir une playlist.");
         holder.root.setOnFocusChangeListener((v,focused)->{
             GradientDrawable bg=background(focused?0xFF202B37:0xFF17212B,13);
             if(focused)bg.setStroke(dp(2),accent);
@@ -224,7 +224,7 @@ final class CatalogRecyclerAdapter extends RecyclerView.Adapter<CatalogRecyclerA
             if(favoriteAction!=null&&entry!=null){
                 boolean added=favoriteAction.onToggle(entry);
                 holder.favorite.setText(added?"♥":"♡");
-                holder.favorite.setContentDescription(added?"Retirer des favoris":"Ajouter aux favoris");
+                holder.favorite.setContentDescription(added?"Retirer des favoris":"Ajouter aux favoris. Maintenir pour choisir une playlist.");
             }
         });
         holder.favorite.setOnLongClickListener(v->{if(favoriteLongAction!=null&&entry!=null)favoriteLongAction.onLongPress(entry);return true;});
