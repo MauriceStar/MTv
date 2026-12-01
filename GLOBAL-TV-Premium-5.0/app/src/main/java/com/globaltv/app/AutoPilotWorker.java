@@ -8,6 +8,7 @@ import androidx.work.Worker;
 import androidx.work.WorkerParameters;
 
 import java.io.InputStream;
+import java.io.IOException;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
@@ -45,11 +46,15 @@ public final class AutoPilotWorker extends Worker {
         int cursor = sources.isEmpty() ? 0 : Math.floorMod(prefs.getInt("autopilot_source_cursor", 0), sources.size());
         int sourceCount = Math.min(MAX_SOURCES_PER_RUN, sources.size());
         int sourceOk = 0;
+        int autoRecovered = 0;
+        int persistentFailures = 0;
         List<String> details = new ArrayList<>();
         for (int i = 0; i < sourceCount && !isStopped(); i++) {
             String address = sources.get((cursor + i) % sources.size());
             Probe result = probe(address);
             if (result.ok) sourceOk++;
+            if (result.recovered) autoRecovered++;
+            if (!result.ok) persistentFailures++;
             details.add("Playlist " + safeHost(address) + " : " + result.label);
         }
         if (!sources.isEmpty()) prefs.edit().putInt("autopilot_source_cursor",
@@ -76,6 +81,8 @@ public final class AutoPilotWorker extends Worker {
                         Probe result = probe(entry.url);
                         streamChecked++;
                         if (result.ok) streamOk++;
+                        if (result.recovered) autoRecovered++;
+                        if (!result.ok) persistentFailures++;
                     }
                     prefs.edit().putInt("autopilot_stream_cursor",
                         (offset + Math.max(1, sample.size())) % catalogSize).apply();
@@ -90,14 +97,16 @@ public final class AutoPilotWorker extends Worker {
         if (isHttp(epgUrl) && !isStopped()) {
             Probe epg = probe(epgUrl);
             epgStatus = epg.label;
+            if (epg.recovered) autoRecovered++;
+            if (!epg.ok) persistentFailures++;
             details.add("Guide XMLTV " + safeHost(epgUrl) + " : " + epg.label);
         }
 
         int usedMb = (int) ((Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) / (1024L * 1024L));
         int maxMb = (int) (Runtime.getRuntime().maxMemory() / (1024L * 1024L));
         String report = String.format(Locale.getDefault(),
-            "%d/%d playlist(s) accessibles • %d/%d flux échantillonnés accessibles • XMLTV : %s • mémoire Java : %d/%d Mo",
-            sourceOk, sourceCount, streamOk, streamChecked, epgStatus, usedMb, maxMb);
+            "%d/%d playlist(s) accessibles • %d/%d flux échantillonnés accessibles • XMLTV : %s • réparations automatiques : %d • échecs après 2 essais : %d • mémoire Java : %d/%d Mo",
+            sourceOk, sourceCount, streamOk, streamChecked, epgStatus, autoRecovered, persistentFailures, usedMb, maxMb);
         StringBuilder detailText = new StringBuilder();
         for (String line : details) {
             if (detailText.length() > 0) detailText.append('\n');
@@ -137,7 +146,29 @@ public final class AutoPilotWorker extends Worker {
         catch (Exception ignored) { return "source"; }
     }
 
+    /**
+     * Safe self-recovery: retry only transient network/server failures once.
+     * Authentication, missing-resource and other client errors are reported without
+     * changing the URL or source configuration.
+     */
     private static Probe probe(String address) {
+        Probe first = probeOnce(address);
+        if (first.ok || !first.transientFailure) return first;
+        try {
+            if (Thread.currentThread().isInterrupted()) return first;
+            Thread.sleep(500L);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            return first;
+        }
+        Probe second = probeOnce(address);
+        if (second.ok) {
+            return new Probe(true, first.label + " → rétabli après nouvelle tentative", false, true);
+        }
+        return new Probe(false, second.label + " (après 2 essais)", second.transientFailure, false);
+    }
+
+    private static Probe probeOnce(String address) {
         HttpURLConnection connection = null;
         try {
             connection = (HttpURLConnection) new URL(address).openConnection();
@@ -147,18 +178,20 @@ public final class AutoPilotWorker extends Worker {
             connection.setInstanceFollowRedirects(true);
             connection.setRequestProperty("Range", "bytes=0-0");
             connection.setRequestProperty("Accept-Encoding", "identity");
-            connection.setRequestProperty("User-Agent", "MTv-AutoPilot/2.0");
+            connection.setRequestProperty("User-Agent", "MTv-AutoPilot/2.1");
             int code = connection.getResponseCode();
             if (code >= 200 && code < 400) {
-                InputStream stream = code >= 400 ? connection.getErrorStream() : connection.getInputStream();
+                InputStream stream = connection.getInputStream();
                 if (stream != null) {
                     try { stream.read(); } finally { stream.close(); }
                 }
             }
-            return new Probe(code >= 200 && code < 400, "HTTP " + code);
+            boolean ok = code >= 200 && code < 400;
+            boolean temporary = code == 408 || code == 425 || code == 429 || code >= 500;
+            return new Probe(ok, "HTTP " + code, temporary, false);
         } catch (Exception error) {
             String reason = error.getClass().getSimpleName();
-            return new Probe(false, reason);
+            return new Probe(false, reason, error instanceof IOException, false);
         } finally {
             if (connection != null) connection.disconnect();
         }
@@ -167,6 +200,13 @@ public final class AutoPilotWorker extends Worker {
     private static final class Probe {
         final boolean ok;
         final String label;
-        Probe(boolean ok, String label) { this.ok = ok; this.label = label; }
+        final boolean transientFailure;
+        final boolean recovered;
+        Probe(boolean ok, String label, boolean transientFailure, boolean recovered) {
+            this.ok = ok;
+            this.label = label;
+            this.transientFailure = transientFailure;
+            this.recovered = recovered;
+        }
     }
 }
