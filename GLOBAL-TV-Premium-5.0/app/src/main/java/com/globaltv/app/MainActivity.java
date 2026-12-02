@@ -587,9 +587,34 @@ private String[] progressiveSearchTokens=new String[0];
     }
     private void focusFirstCatalogItem(){
         if(catalogRecycler!=null&&catalogRecycler.getVisibility()==View.VISIBLE&&catalogAdapter!=null&&catalogAdapter.getItemCount()>0){
-            catalogRecycler.scrollToPosition(0);
-            catalogRecycler.post(()->{RecyclerView.ViewHolder holder=catalogRecycler.findViewHolderForAdapterPosition(0);if(holder!=null)holder.itemView.requestFocus();});
-        }else if(list!=null&&list.getChildCount()>0)list.getChildAt(0).requestFocus();
+            RecyclerView.LayoutManager manager=catalogRecycler.getLayoutManager();
+            int position=0;
+            if(manager instanceof GridLayoutManager){
+                int visible=((GridLayoutManager)manager).findFirstVisibleItemPosition();
+                if(visible!=RecyclerView.NO_POSITION)position=visible;
+            }else if(manager instanceof LinearLayoutManager){
+                int visible=((LinearLayoutManager)manager).findFirstVisibleItemPosition();
+                if(visible!=RecyclerView.NO_POSITION)position=visible;
+            }
+            final int target=Math.max(0,Math.min(position,catalogAdapter.getItemCount()-1));
+            RecyclerView.ViewHolder holder=catalogRecycler.findViewHolderForAdapterPosition(target);
+            if(holder!=null){
+                holder.itemView.requestFocus();
+            }else{
+                catalogRecycler.post(()->{
+                    if(catalogRecycler==null||catalogRecycler.getVisibility()!=View.VISIBLE||catalogAdapter==null||target>=catalogAdapter.getItemCount())return;
+                    RecyclerView.ViewHolder visibleHolder=catalogRecycler.findViewHolderForAdapterPosition(target);
+                    if(visibleHolder!=null)visibleHolder.itemView.requestFocus();
+                });
+            }
+        }else if(list!=null&&list.getChildCount()>0){
+            View firstVisible=null;
+            for(int i=0;i<list.getChildCount();i++){
+                View child=list.getChildAt(i);
+                if(child.getVisibility()==View.VISIBLE&&child.isFocusable()){firstVisible=child;break;}
+            }
+            if(firstVisible!=null)firstVisible.requestFocus();
+        }
     }
     private void addNavSectionLabel(String title){TextView label=text(title,10,CYAN,true);label.setLetterSpacing(0.14f);label.setPadding(dp(13),dp(11),dp(8),dp(3));label.setFocusable(false);sidebar.addView(label,new LinearLayout.LayoutParams(-1,dp(34)));}
     private void addNav(String label,String target){TextView v=text(label,14,0xFFD9E1F2,true);v.setPadding(dp(13),0,dp(8),0);v.setId(View.generateViewId());v.setFocusable(true);v.setClickable(true);v.setBackground(bg(0x00172035,10));navViews.put(target,v);
