@@ -2167,6 +2167,7 @@ private boolean matchesAny(String value,String... terms){
         }
     }
     private void startPlayer(MediaEntry c){
+        if(destroyed||isFinishing()||isDestroyed())return;
         if(PROFILE_CHILD.equals(activeProfile)&&isAdultEntry(c)){
             Toast.makeText(this,"Ce contenu est masqué par le profil Enfant.",Toast.LENGTH_SHORT).show();return;
         }
@@ -2233,7 +2234,7 @@ private boolean matchesAny(String value,String... terms){
                 }
                 @Override public void onVideoCodecError(EventTime eventTime,Exception videoCodecError){
                     String type=videoCodecError==null?"CodecError":videoCodecError.getClass().getSimpleName();
-                    PlaybackDiagnostics.record(MainActivity.this,4001,safeHost(c.url),type);
+                    try{PlaybackDiagnostics.record(MainActivity.this,4001,safeHost(c.url),type);}catch(RuntimeException diagnosticError){android.util.Log.w("MTv-Codec","Codec diagnostic could not be saved",diagnosticError);}
                     android.util.Log.e("MTv-Codec","Video codec failure type="+type,videoCodecError);
                 }
             });
@@ -2247,13 +2248,16 @@ private boolean matchesAny(String value,String... terms){
             }
             activePlayer.addListener(new Player.Listener(){
                 @Override public void onPlaybackStateChanged(int state){
-                    if(state==Player.STATE_READY){consecutiveAutoSkipFailures=0;MediaEntry playing=currentEntry;String readyUrl=playing==null?c.url:playing.url;recordSuccessfulStream(readyUrl);if(playing!=null&&countedWatchUrls.add(readyUrl))recordManualWatch(playing);}
-                    else if(state==Player.STATE_ENDED){clearPlaybackPosition(currentEntry);}
+                    if(player!=activePlayer||destroyed||isFinishing()||isDestroyed())return;
+                    try{
+                        if(state==Player.STATE_READY){consecutiveAutoSkipFailures=0;MediaEntry playing=currentEntry;String readyUrl=playing==null?c.url:playing.url;recordSuccessfulStream(readyUrl);if(playing!=null&&countedWatchUrls.add(readyUrl))recordManualWatch(playing);}
+                        else if(state==Player.STATE_ENDED){clearPlaybackPosition(currentEntry);}
+                    }catch(RuntimeException callbackError){android.util.Log.w("MTv-Player","Playback state callback isolated",callbackError);}
                 }
                 @Override public void onPlayerError(androidx.media3.common.PlaybackException e){
                     MediaEntry diagnosticEntry=currentEntry;
                     String diagnosticAddress=diagnosticEntry!=null?diagnosticEntry.url:c.url;
-                    PlaybackDiagnostics.record(MainActivity.this,e.errorCode,safeHost(diagnosticAddress),e.getClass().getSimpleName());
+                    try{PlaybackDiagnostics.record(MainActivity.this,e.errorCode,safeHost(diagnosticAddress),e.getClass().getSimpleName());}catch(RuntimeException diagnosticError){android.util.Log.w("MTv-Player","Playback error diagnostic could not be saved",diagnosticError);}
                     android.util.Log.w("MTv-Player","Playback error code="+e.errorCode+" host="+safeHost(diagnosticAddress)+" type="+e.getClass().getSimpleName());
                     final int errorIndex=activePlayer.getCurrentMediaItemIndex();
                     final String errorUrl=diagnosticEntry!=null&&diagnosticEntry.url!=null?diagnosticEntry.url:
@@ -2321,6 +2325,8 @@ private boolean matchesAny(String value,String... terms){
                     });
                 }
                 @Override public void onMediaItemTransition(MediaItem item,int reason){
+                    if(player!=activePlayer||destroyed||isFinishing()||isDestroyed())return;
+                    try{
                     resetVideoFreezeWatchState();
                     if(item==null||item.localConfiguration==null||item.localConfiguration.uri==null)return;
                     String uri=item.localConfiguration.uri.toString();
@@ -2336,6 +2342,7 @@ private boolean matchesAny(String value,String... terms){
                         recordHistoryEntry(entry);
                         break;
                     }
+                    }catch(RuntimeException transitionError){android.util.Log.w("MTv-Player","Media transition callback isolated",transitionError);}
                 }
             });
             activePlayer.setAudioAttributes(new androidx.media3.common.AudioAttributes.Builder().setUsage(androidx.media3.common.C.USAGE_MEDIA).setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_MOVIE).build(),true);
