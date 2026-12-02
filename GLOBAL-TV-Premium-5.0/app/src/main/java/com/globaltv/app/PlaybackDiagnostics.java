@@ -77,6 +77,13 @@ public final class PlaybackDiagnostics {
         StringBuilder report = new StringBuilder();
         report.append("Dernier incident : ").append(when).append('\n');
         report.append("Catégorie : ").append(prefs.getString("smart_repair_last_category", "Inconnue")).append('\n');
+        report.append("Appareil : ").append(prefs.getString("smart_repair_device", "Non renseigné")).append('\n');
+        report.append("RAM disponible au dernier diagnostic : ").append(prefs.getLong("smart_repair_available_ram_mb", 0L)).append(" Mo / ")
+            .append(prefs.getLong("smart_repair_total_ram_mb", 0L)).append(" Mo").append('\n');
+        report.append("Dernier décodeur vidéo : ").append(prefs.getString("smart_repair_last_video_decoder", "Non détecté")).append(" • initialisation ")
+            .append(prefs.getLong("smart_repair_last_decoder_init_ms", 0L)).append(" ms").append('\n');
+        report.append("Images vidéo perdues cumulées : ").append(prefs.getInt("smart_repair_dropped_video_frames", 0)).append('\n');
+
         report.append("Événements réseau : ").append(count(prefs, "réseau")).append('\n');
         report.append("Événements format/conteneur : ").append(count(prefs, "format___conteneur")).append('\n');
         report.append("Événements décodeur : ").append(count(prefs, "décodeur")).append('\n');
