@@ -78,10 +78,14 @@ public final class PlaybackDiagnostics {
         report.append("Dernier incident : ").append(when).append('\n');
         report.append("Catégorie : ").append(prefs.getString("smart_repair_last_category", "Inconnue")).append('\n');
         report.append("Appareil : ").append(prefs.getString("smart_repair_device", "Non renseigné")).append('\n');
+        report.append("Carte / matériel : ").append(prefs.getString("smart_repair_device_hardware", "Non renseigné")).append('\n');
+        report.append("ABI processeur : ").append(prefs.getString("smart_repair_device_abis", "Non renseignées")).append('\n');
+        report.append("Mode Android TV : ").append(prefs.getBoolean("smart_repair_is_tv", false) ? "oui" : "non / non détecté").append('\n');
         report.append("RAM disponible au dernier diagnostic : ").append(prefs.getLong("smart_repair_available_ram_mb", 0L)).append(" Mo / ")
             .append(prefs.getLong("smart_repair_total_ram_mb", 0L)).append(" Mo").append('\n');
-        report.append("Dernier décodeur vidéo : ").append(prefs.getString("smart_repair_last_video_decoder", "Non détecté")).append(" • initialisation ")
+        report.append("Dernier décodeur vidéo : ").append(prefs.getString("smart_repair_last_video_decoder", "Non détecté")).append(" (").append(prefs.getString("smart_repair_last_decoder_kind", "type inconnu")).append(") • initialisation ")
             .append(prefs.getLong("smart_repair_last_decoder_init_ms", 0L)).append(" ms").append('\n');
+        report.append("Format vidéo observé : ").append(prefs.getString("smart_repair_last_video_format", "Non détecté")).append('\n');
         report.append("Images vidéo perdues cumulées : ").append(prefs.getInt("smart_repair_dropped_video_frames", 0)).append('\n');
 
         report.append("Événements réseau : ").append(count(prefs, "réseau")).append('\n');
