@@ -290,6 +290,14 @@ private String[] progressiveSearchTokens=new String[0];
     // Reprises réseau bornées par flux pour éviter les boucles de préparation.
     private final Map<String,Integer> transientRetryAttempts=new HashMap<>();
     private Runnable pendingPlaybackRetry;
+    // Surveillance légère des images réellement rendues (pas seulement de la position audio).
+    private Runnable videoFreezeWatchdog;
+    private boolean activityStarted=false;
+    private int videoFreezeLastRenderedFrames=-1;
+    private long videoFreezeLastPositionMs=-1L;
+    private long videoFreezeNoFrameSinceMs=0L;
+    private boolean videoFreezeRecoveryUsed=false;
+    private boolean videoFreezeFailureReported=false;
     private EditText search;
     private TextView status,heading,sourceLabel;
     private PlayerView playerView;
@@ -685,7 +693,67 @@ private String[] progressiveSearchTokens=new String[0];
             catch(Exception uiError){android.util.Log.e("MTv-UI","UI task failed",uiError);}
         });
     }
+    private void resetVideoFreezeWatchState(){videoFreezeLastRenderedFrames=-1;videoFreezeLastPositionMs=-1L;videoFreezeNoFrameSinceMs=0L;videoFreezeRecoveryUsed=false;videoFreezeFailureReported=false;}
+    private void stopVideoFreezeWatchdog(){if(videoFreezeWatchdog!=null){mainHandler.removeCallbacks(videoFreezeWatchdog);videoFreezeWatchdog=null;}resetVideoFreezeWatchState();}
+    private void startVideoFreezeWatchdog(ExoPlayer target){
+        stopVideoFreezeWatchdog();
+        if(!activityStarted||target==null||player!=target||destroyed)return;
+        videoFreezeWatchdog=()->{
+            if(!activityStarted||destroyed||player!=target){stopVideoFreezeWatchdog();return;}
+            try{checkVideoFreeze(target);}catch(RuntimeException monitorError){android.util.Log.w("MTv-Player","Video freeze monitor skipped safely",monitorError);}
+            if(videoFreezeWatchdog!=null&&player==target&&activityStarted&&!destroyed)mainHandler.postDelayed(videoFreezeWatchdog,5000L);
+        };
+        mainHandler.postDelayed(videoFreezeWatchdog,5000L);
+    }
+    @androidx.media3.common.util.UnstableApi
+    private void checkVideoFreeze(ExoPlayer target){
+        if(player!=target||target.getPlaybackState()!=Player.STATE_READY||!target.getPlayWhenReady()||!target.isPlaying()){
+            videoFreezeLastRenderedFrames=-1;videoFreezeLastPositionMs=-1L;videoFreezeNoFrameSinceMs=0L;return;
+        }
+        if(target.getVideoFormat()==null){videoFreezeLastRenderedFrames=-1;videoFreezeLastPositionMs=-1L;videoFreezeNoFrameSinceMs=0L;return;}
+        androidx.media3.exoplayer.DecoderCounters counters=target.getVideoDecoderCounters();
+        if(counters==null){videoFreezeLastRenderedFrames=-1;videoFreezeLastPositionMs=-1L;videoFreezeNoFrameSinceMs=0L;return;}
+        counters.ensureUpdated();
+        int rendered=counters.renderedOutputBufferCount;
+        long position=target.getCurrentPosition();
+        long now=android.os.SystemClock.elapsedRealtime();
+        if(videoFreezeLastRenderedFrames<0||rendered>videoFreezeLastRenderedFrames||rendered<videoFreezeLastRenderedFrames){
+            videoFreezeNoFrameSinceMs=0L;
+        }else if(videoFreezeLastPositionMs>=0L&&position>videoFreezeLastPositionMs+1000L){
+            if(videoFreezeNoFrameSinceMs==0L)videoFreezeNoFrameSinceMs=now;
+            if(now-videoFreezeNoFrameSinceMs>=18000L){
+                MediaEntry entry=currentEntry;
+                String freezeUrl=entry!=null&&entry.url!=null?entry.url:lastPlayedUrl;
+                if(prefs!=null)prefs.edit().putLong("smart_repair_last_video_freeze_at",System.currentTimeMillis()).apply();
+                if(!videoFreezeRecoveryUsed){
+                    videoFreezeRecoveryUsed=true;
+                    PlaybackDiagnostics.record(this,4002,safeHost(freezeUrl),"VideoFreezeRecovery");
+                    if(prefs!=null)prefs.edit().putInt("smart_repair_video_freeze_recoveries",prefs.getInt("smart_repair_video_freeze_recoveries",0)+1).apply();
+                    int index=target.getCurrentMediaItemIndex();
+                    try{
+                        // Repositionnement court pour forcer Media3 à réaligner le décodeur sans recréer toute l'application.
+                        if(entry!=null&&("live".equals(entry.type)||"m3u".equals(entry.type)))target.seekToDefaultPosition(index);
+                        else target.seekTo(index,Math.max(0L,position-2000L));
+                        target.play();
+                        videoFreezeNoFrameSinceMs=now;
+                        videoFreezeLastRenderedFrames=-1;
+                        videoFreezeLastPositionMs=-1L;
+                        android.util.Log.w("MTv-Player","Video frames stalled while playback position advanced; one bounded recovery requested for host="+safeHost(freezeUrl));
+                        if(status!=null)status.setText("Image bloquée détectée • récupération du lecteur en cours…");
+                    }catch(RuntimeException recoveryError){android.util.Log.w("MTv-Player","Video freeze recovery failed safely",recoveryError);}
+                }else if(!videoFreezeFailureReported){
+                    videoFreezeFailureReported=true;
+                    PlaybackDiagnostics.record(this,4003,safeHost(freezeUrl),"VideoFreezePersistedAfterRecovery");
+                    android.util.Log.e("MTv-Player","Video frames did not resume after the single recovery attempt; automatic retries stopped for this channel");
+                    if(status!=null)status.setText("Image toujours bloquée • change de chaîne pour relancer le décodeur.");
+                }
+            }
+        }else if(videoFreezeLastPositionMs>=0L&&position<=videoFreezeLastPositionMs){videoFreezeNoFrameSinceMs=0L;}
+        videoFreezeLastRenderedFrames=rendered;
+        videoFreezeLastPositionMs=position;
+    }
     private void releasePlayer(){
+        stopVideoFreezeWatchdog();
         if(pendingPlaybackRetry!=null){mainHandler.removeCallbacks(pendingPlaybackRetry);pendingPlaybackRetry=null;}
         if(playbackSaveRunnable!=null){mainHandler.removeCallbacks(playbackSaveRunnable);playbackSaveRunnable=null;}
         transientRetryAttempts.clear();failedInCurrentRun.clear();currentEntry=null;
@@ -2224,6 +2292,7 @@ private boolean matchesAny(String value,String... terms){
                     });
                 }
                 @Override public void onMediaItemTransition(MediaItem item,int reason){
+                    resetVideoFreezeWatchState();
                     if(item==null||item.localConfiguration==null||item.localConfiguration.uri==null)return;
                     String uri=item.localConfiguration.uri.toString();
                     // Un changement de média invalide toute reprise différée du flux précédent.
@@ -2242,6 +2311,7 @@ private boolean matchesAny(String value,String... terms){
             });
             activePlayer.setAudioAttributes(new androidx.media3.common.AudioAttributes.Builder().setUsage(androidx.media3.common.C.USAGE_MEDIA).setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_MOVIE).build(),true);
             activePlayer.setMediaItems(mediaItems,startIndex,resumePosition);activePlayer.prepare();activePlayer.play();
+            if(activityStarted)startVideoFreezeWatchdog(activePlayer);
             mainHandler.post(()->{if(player==activePlayer&&playerView!=null&&!playerFullscreen)togglePlayerExpanded();});
             playbackSaveRunnable=()->{if(player!=activePlayer||destroyed)return;savePlaybackPosition();mainHandler.postDelayed(playbackSaveRunnable,15000L);};
             mainHandler.postDelayed(playbackSaveRunnable,15000L);
@@ -3134,8 +3204,8 @@ private boolean matchesAny(String value,String... terms){
         try{com.bumptech.glide.Glide.get(this).trimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE);}
         catch(Exception memoryError){android.util.Log.w("MTv-Memory","Emergency image cache trim failed",memoryError);}
     }
-    @Override protected void onStart(){super.onStart();if(resumePlaybackOnStart&&player!=null){resumePlaybackOnStart=false;if(resumePlaybackNeedsPrepare){resumePlaybackNeedsPrepare=false;try{player.prepare();}catch(RuntimeException resumeError){android.util.Log.w("MTv-Player","Unable to resume deferred playback preparation",resumeError);}}player.play();}if(isWebSection(section)&&mtvWebView!=null){try{mtvWebView.onResume();mtvWebView.resumeTimers();}catch(Exception webError){android.util.Log.w("MTv-WebView","Unable to resume WebView",webError);}}if(playbackSaveRunnable!=null)mainHandler.postDelayed(playbackSaveRunnable,15000L);}
-    @Override protected void onStop(){super.onStop();if(playbackSaveRunnable!=null)mainHandler.removeCallbacks(playbackSaveRunnable);if(webCustomView!=null)hideWebCustomView();if(mtvWebView!=null){try{mtvWebView.onPause();mtvWebView.pauseTimers();}catch(Exception webError){android.util.Log.w("MTv-WebView","Unable to pause WebView",webError);}}if(isWebSection(section))navigateTo("ACCUEIL");if(player!=null){boolean shouldResume=player.getPlayWhenReady();if(pendingPlaybackRetry!=null){mainHandler.removeCallbacks(pendingPlaybackRetry);pendingPlaybackRetry=null;resumePlaybackNeedsPrepare=shouldResume;}resumePlaybackOnStart=shouldResume;savePlaybackPosition();player.pause();}}
+    @Override protected void onStart(){super.onStart();activityStarted=true;if(player!=null)startVideoFreezeWatchdog(player);if(resumePlaybackOnStart&&player!=null){resumePlaybackOnStart=false;if(resumePlaybackNeedsPrepare){resumePlaybackNeedsPrepare=false;try{player.prepare();}catch(RuntimeException resumeError){android.util.Log.w("MTv-Player","Unable to resume deferred playback preparation",resumeError);}}player.play();}if(isWebSection(section)&&mtvWebView!=null){try{mtvWebView.onResume();mtvWebView.resumeTimers();}catch(Exception webError){android.util.Log.w("MTv-WebView","Unable to resume WebView",webError);}}if(playbackSaveRunnable!=null)mainHandler.postDelayed(playbackSaveRunnable,15000L);}
+    @Override protected void onStop(){super.onStop();activityStarted=false;stopVideoFreezeWatchdog();if(playbackSaveRunnable!=null)mainHandler.removeCallbacks(playbackSaveRunnable);if(webCustomView!=null)hideWebCustomView();if(mtvWebView!=null){try{mtvWebView.onPause();mtvWebView.pauseTimers();}catch(Exception webError){android.util.Log.w("MTv-WebView","Unable to pause WebView",webError);}}if(isWebSection(section))navigateTo("ACCUEIL");if(player!=null){boolean shouldResume=player.getPlayWhenReady();if(pendingPlaybackRetry!=null){mainHandler.removeCallbacks(pendingPlaybackRetry);pendingPlaybackRetry=null;resumePlaybackNeedsPrepare=shouldResume;}resumePlaybackOnStart=shouldResume;savePlaybackPosition();player.pause();}}
     @Override protected void onDestroy(){
         destroyed=true;catalogRequestId++;m3uLoadRequestId++;m3uCatalogLoading=false;progressiveCategoryScanGeneration++;pendingProgressiveCategorySection="";mtvPlaylistRequestId++;epgRequestId++;if(pendingSearch!=null)mainHandler.removeCallbacks(pendingSearch);
         if(webCustomView!=null)hideWebCustomView();
