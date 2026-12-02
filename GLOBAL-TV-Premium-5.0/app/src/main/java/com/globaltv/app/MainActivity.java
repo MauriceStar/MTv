@@ -2325,7 +2325,7 @@ private boolean matchesAny(String value,String... terms){
                 }
                 @Override public void onVideoCodecError(EventTime eventTime,Exception videoCodecError){
                     String type=videoCodecError==null?"CodecError":videoCodecError.getClass().getSimpleName();
-                    try{PlaybackDiagnostics.record(MainActivity.this,4001,safeHost(c.url),type);}catch(RuntimeException diagnosticError){android.util.Log.w("MTv-Codec","Codec diagnostic could not be saved",diagnosticError);}
+                    try{PlaybackDiagnostics.record(MainActivity.this,4001,safeHost(c.url),type);PlaybackDiagnostics.recordCodecFailure(MainActivity.this,type);}catch(RuntimeException diagnosticError){android.util.Log.w("MTv-Codec","Codec diagnostic could not be saved",diagnosticError);}
                     android.util.Log.e("MTv-Codec","Video codec failure type="+type,videoCodecError);
                 }
             });
