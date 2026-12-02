@@ -89,6 +89,10 @@ private String[] progressiveSearchTokens=new String[0];
     private List<MediaEntry> lastRenderedSourceSnapshot=null;
     private int lastRenderedPlayableHash=0;
     private String lastRenderedOptionsKey="";
+    // Petit cache LRU des rubriques calculées : strictement borné pour les TV Box.
+    private final java.util.LinkedHashMap<String,List<MediaEntry>> catalogResultCache=new java.util.LinkedHashMap<>(4,0.75f,true);
+    private int catalogResultCacheItems=0;
+
     private final Set<String> countedWatchUrls = new HashSet<>();
 
     private ArrayList<MediaEntry> getHomeHistoryEntries(int limit){
@@ -1937,6 +1941,38 @@ private boolean matchesAny(String value,String... terms){
     private void publishCatalogSnapshot(){
         catalogSnapshot=Collections.unmodifiableList(new ArrayList<>(all));
     }
+    private synchronized List<MediaEntry> getCachedCatalogResult(String key){
+        return catalogResultCache.get(key);
+    }
+    private synchronized void cacheCatalogResult(String key,List<MediaEntry> result){
+        if(key==null||result==null||result.isEmpty()||result.size()>1800)return;
+        List<MediaEntry> previous=catalogResultCache.remove(key);
+        if(previous!=null)catalogResultCacheItems-=previous.size();
+        catalogResultCache.put(key,Collections.unmodifiableList(new ArrayList<>(result)));
+        catalogResultCacheItems+=result.size();
+        java.util.Iterator<Map.Entry<String,List<MediaEntry>>> it=catalogResultCache.entrySet().iterator();
+        while((catalogResultCache.size()>4||catalogResultCacheItems>3500)&&it.hasNext()){
+            Map.Entry<String,List<MediaEntry>> eldest=it.next();
+            catalogResultCacheItems-=eldest.getValue().size();
+            it.remove();
+        }
+    }
+    private void displayCatalogResult(List<MediaEntry> result,String targetRenderKey,List<MediaEntry> sourceSnapshot,int playableHash,String optionsKey,int sourceCount){
+        if(destroyed||catalogAdapter==null)return;
+        catalogAdapter.submit(result);
+        if(catalogRecycler!=null)catalogRecycler.setVisibility(result.isEmpty()?View.GONE:View.VISIBLE);
+        renderedCatalogItems=result.size();
+        renderedCatalogKeys.clear();
+        if(catalogEmpty!=null){
+            catalogEmpty.setText(sourceCount==0?"Aucun contenu chargé. Configure une source M3U ou Xtream dans Paramètres.":"Aucun résultat dans cette rubrique. Vérifie la source ou le filtre.");
+            catalogEmpty.setVisibility(result.isEmpty()?View.VISIBLE:View.GONE);
+        }
+        if(catalogRecycler!=null&&!targetRenderKey.equals(lastRenderedCatalogKey))catalogRecycler.scrollToPosition(0);
+        lastRenderedCatalogKey=targetRenderKey;
+        lastRenderedSourceSnapshot=sourceSnapshot;
+        lastRenderedPlayableHash=playableHash;
+        lastRenderedOptionsKey=optionsKey;
+    }
     private void renderList(){
         if(catalogContainer==null||catalogAdapter==null)return;
         if(section.equals("HISTORIQUE")){catalogRequestId++;showLinearCatalog();renderHistory();return;}
@@ -1944,7 +1980,7 @@ private boolean matchesAny(String value,String... terms){
         String query=search==null?"":search.getText().toString().trim().toLowerCase(Locale.ROOT);
         if(section.equals("ACCUEIL")&&query.isEmpty()){catalogRequestId++;showLinearCatalog();renderHome();return;}
         final String targetRenderKey=section+"\\u001F"+activeFilter+"\\u001F"+activeProfile+"\\u001F"+query;
-        if(!targetRenderKey.equals(lastRenderedCatalogKey)||catalogAdapter.getItemCount()==0)showCatalogLoading();else showVirtualCatalog();
+        if(catalogAdapter.getItemCount()>0)showVirtualCatalog();else showCatalogLoading();
         if(!query.isEmpty()&&!query.equals("__assistant_filters__"))requestDatabaseSearch(query);else{databaseSearchRequestId++;databaseSearchQuery="";databaseSearchResults.clear();}
         final int request=++catalogRequestId;
         final String sectionSnapshot=section;
@@ -1966,6 +2002,14 @@ private boolean matchesAny(String value,String... terms){
             return;
         }
         final int sourceCount=all.size();
+        final String resultCacheKey=universalSearch||sectionSnapshot.equals("FAVORIS")
+            ?null:targetRenderKey+"|"+System.identityHashCode(sourceSnapshot)+"|"+recentSnapshot.hashCode()+"|"+renderOptionsKey;
+        List<MediaEntry> cachedResult=resultCacheKey==null?null:getCachedCatalogResult(resultCacheKey);
+        if(cachedResult!=null){
+            final List<MediaEntry> cached=cachedResult;
+            postUi(()->{if(request==catalogRequestId&&sectionSnapshot.equals(section)){showVirtualCatalog();displayCatalogResult(cached,targetRenderKey,sourceSnapshot,recentSnapshot.hashCode(),renderOptionsKey,sourceCount);}});
+            return;
+        }
         if(search!=null){
             if(sectionSnapshot.equals("ACCUEIL"))search.setNextFocusDownId(catalogRecycler.getId());
             else if(chips!=null&&chips.getChildCount()>0)search.setNextFocusDownId(chips.getChildAt(0).getId());
@@ -2028,21 +2072,10 @@ private boolean matchesAny(String value,String... terms){
             }
             if(request!=catalogRequestId||destroyed)return;
             final ArrayList<MediaEntry> result=visible;
+            if(resultCacheKey!=null)cacheCatalogResult(resultCacheKey,result);
             postUi(()->{
                 if(request!=catalogRequestId||!sectionSnapshot.equals(section))return;
-                catalogAdapter.submit(result);
-                if(catalogRecycler!=null)catalogRecycler.setVisibility(result.isEmpty()?View.GONE:View.VISIBLE);
-                renderedCatalogItems=result.size();
-                renderedCatalogKeys.clear();
-                if(catalogEmpty!=null){
-                    catalogEmpty.setText(sourceCount==0?"Aucun contenu chargé. Configure une source M3U ou Xtream dans Paramètres.":"Aucun résultat dans cette rubrique. Vérifie la source ou le filtre.");
-                    catalogEmpty.setVisibility(result.isEmpty()?View.VISIBLE:View.GONE);
-                }
-                if(catalogRecycler!=null&&!targetRenderKey.equals(lastRenderedCatalogKey))catalogRecycler.scrollToPosition(0);
-                lastRenderedCatalogKey=targetRenderKey;
-                lastRenderedSourceSnapshot=sourceSnapshot;
-                lastRenderedPlayableHash=recentSnapshot.hashCode();
-                lastRenderedOptionsKey=renderOptionsKey;
+                displayCatalogResult(result,targetRenderKey,sourceSnapshot,recentSnapshot.hashCode(),renderOptionsKey,sourceCount);
             });
         });
     }
