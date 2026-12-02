@@ -85,6 +85,9 @@ private String[] progressiveSearchTokens=new String[0];
     private volatile long homeWeatherLastFetchAt=0L;
     private volatile String homeWeatherCachedText="Météo en chargement…";
     private String lastRenderedCatalogKey="";
+    private List<MediaEntry> lastRenderedSourceSnapshot=null;
+    private int lastRenderedPlayableHash=0;
+    private String lastRenderedOptionsKey="";
     private final Set<String> countedWatchUrls = new HashSet<>();
 
     private ArrayList<MediaEntry> getHomeHistoryEntries(int limit){
@@ -1858,6 +1861,13 @@ private boolean matchesAny(String value,String... terms){
         final List<MediaEntry> sourceSnapshot=source;
         final ArrayList<MediaEntry> databaseSnapshot=new ArrayList<>(databaseSearchResults);
         final HashSet<String> recentSnapshot=new HashSet<>(recentlyPlayable);
+        final String renderOptionsKey=assistantFrenchOnly+"|"+assistantSportsOnly+"|"+assistantAvailableOnly;
+        if(!universalSearch&&!sectionSnapshot.equals("FAVORIS")&&catalogAdapter.getItemCount()>0
+            &&targetRenderKey.equals(lastRenderedCatalogKey)&&sourceSnapshot==lastRenderedSourceSnapshot
+            &&recentSnapshot.hashCode()==lastRenderedPlayableHash&&renderOptionsKey.equals(lastRenderedOptionsKey)){
+            showVirtualCatalog();
+            return;
+        }
         final int sourceCount=all.size();
         if(search!=null){
             if(sectionSnapshot.equals("ACCUEIL"))search.setNextFocusDownId(catalogRecycler.getId());
@@ -1933,6 +1943,9 @@ private boolean matchesAny(String value,String... terms){
                 }
                 if(catalogRecycler!=null&&!targetRenderKey.equals(lastRenderedCatalogKey))catalogRecycler.scrollToPosition(0);
                 lastRenderedCatalogKey=targetRenderKey;
+                lastRenderedSourceSnapshot=sourceSnapshot;
+                lastRenderedPlayableHash=recentSnapshot.hashCode();
+                lastRenderedOptionsKey=renderOptionsKey;
             });
         });
     }
