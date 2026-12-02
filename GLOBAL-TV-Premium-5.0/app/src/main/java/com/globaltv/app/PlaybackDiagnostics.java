@@ -93,6 +93,9 @@ public final class PlaybackDiagnostics {
         report.append("Événements décodeur : ").append(count(prefs, "décodeur")).append('\n');
         report.append("Événements lecture : ").append(count(prefs, "lecture")).append('\n');
         report.append("Événements initialisation : ").append(count(prefs, "initialisation")).append("\n\n");
+        report.append("Fermetures anormales détectées : ").append(prefs.getInt("crash_guard_total", 0)).append(" • relances après incident : ").append(prefs.getInt("crash_guard_recoveries", 0)).append('\n');
+        report.append("Dernière fermeture : ").append(prefs.getString("crash_guard_last_type", "Aucune connue")).append(" • thread : ").append(prefs.getString("crash_guard_last_thread", "inconnu")).append('\n');
+        report.append("Dernier point signalé : ").append(prefs.getString("crash_guard_last_frame", "Non disponible")).append("\n\n");
         report.append("Incidents récents (12 maximum) :\n");
         report.append(prefs.getString(EVENTS, "Aucun détail disponible."));
         report.append("\n\nDiagnostic uniquement : aucune réparation destructive ni modification des données.");
