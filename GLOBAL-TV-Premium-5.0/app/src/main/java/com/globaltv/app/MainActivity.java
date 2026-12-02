@@ -2030,6 +2030,11 @@ private boolean matchesAny(String value,String... terms){
         if(mime!=null)builder.setMimeType(mime);
         return builder.build();
     }
+    private boolean isTelevisionDevice(){
+        try{return getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
+            ||getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_TELEVISION);}
+        catch(Exception ignored){return false;}
+    }
     private void recordDevicePlaybackSnapshot(){
         try{
             android.app.ActivityManager manager=(android.app.ActivityManager)getSystemService(ACTIVITY_SERVICE);
@@ -2043,6 +2048,9 @@ private boolean matchesAny(String value,String... terms){
                 .putString("smart_repair_device",manufacturer+" "+model+" • Android "+android.os.Build.VERSION.RELEASE+" (API "+android.os.Build.VERSION.SDK_INT+")")
                 .putLong("smart_repair_available_ram_mb",availableMb)
                 .putLong("smart_repair_total_ram_mb",totalMb)
+                .putString("smart_repair_device_hardware",android.os.Build.BOARD+" / "+android.os.Build.HARDWARE)
+                .putString("smart_repair_device_abis",android.os.Build.SUPPORTED_ABIS==null?"inconnues":android.text.TextUtils.join(", ",android.os.Build.SUPPORTED_ABIS))
+                .putBoolean("smart_repair_is_tv",isTelevisionDevice())
                 .putLong("smart_repair_device_snapshot_at",System.currentTimeMillis()).apply();
         }catch(Exception diagnosticError){
             android.util.Log.w("MTv-Diagnostics","Unable to capture device snapshot",diagnosticError);
@@ -2060,11 +2068,13 @@ private boolean matchesAny(String value,String... terms){
             androidx.media3.exoplayer.DefaultRenderersFactory renderersFactory=new androidx.media3.exoplayer.DefaultRenderersFactory(getApplicationContext()).setEnableDecoderFallback(true);
             // Limite la mémoire tampon sur les TV Box modestes sans supprimer la marge nécessaire aux flux instables.
             androidx.media3.exoplayer.LoadControl loadControl=new androidx.media3.exoplayer.DefaultLoadControl.Builder()
-                    .setBufferDurationsMs(12000,40000,1000,3000)
-                    .setTargetBufferBytes(24*1024*1024)
+                    .setBufferDurationsMs(10000,30000,1000,2500)
+                    .setTargetBufferBytes(16*1024*1024)
                     .setPrioritizeTimeOverSizeThresholds(true)
                     .build();
             player=new ExoPlayer.Builder(getApplicationContext(),renderersFactory).setLoadControl(loadControl).build();
+            // Sur Android TV, éviter de solliciter inutilement les décodeurs/GPU avec des rendus 4K sur les box dont les capacités sont inconnues.
+            if(isTelevisionDevice())player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon().setMaxVideoSize(1920,1080).build());
             playerView=new PlayerView(this);playerView.setPlayer(player);playerView.setUseController(true);playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_ZOOM);playerView.setBackgroundColor(Color.BLACK);
             GestureDetector playerGestures=new GestureDetector(this,new GestureDetector.SimpleOnGestureListener(){@Override public boolean onDown(android.view.MotionEvent e){return true;}@Override public boolean onDoubleTap(android.view.MotionEvent e){togglePlayerExpanded();return true;}});playerView.setOnTouchListener((v,event)->{playerGestures.onTouchEvent(event);return false;});
             playerToolbar=column();playerToolbar.setGravity(Gravity.CENTER);playerToolbar.setPadding(0,dp(3),0,dp(3));
@@ -2091,9 +2101,15 @@ private boolean matchesAny(String value,String... terms){
             final ExoPlayer activePlayer=player;
             // Mesures réelles du décodeur vidéo pour distinguer un problème réseau d'un codec instable.
             activePlayer.addAnalyticsListener(new androidx.media3.exoplayer.analytics.AnalyticsListener(){
+                @Override public void onVideoInputFormatChanged(EventTime eventTime,androidx.media3.common.Format format,androidx.media3.exoplayer.DecoderReuseEvaluation decoderReuseEvaluation){
+                    if(prefs!=null&&format!=null)prefs.edit()
+                        .putString("smart_repair_last_video_format",(format.sampleMimeType==null?"?":format.sampleMimeType)+" • "+format.width+"x"+format.height+" • "+format.frameRate+" fps")
+                        .putLong("smart_repair_last_video_format_at",System.currentTimeMillis()).apply();
+                }
                 @Override public void onVideoDecoderInitialized(EventTime eventTime,String decoderName,long initializedTimestampMs,long initializationDurationMs){
                     String safeDecoder=decoderName==null?"inconnu":decoderName.replaceAll("[\\r\\n\\t]"," ");
                     if(prefs!=null)prefs.edit().putString("smart_repair_last_video_decoder",safeDecoder)
+                        .putString("smart_repair_last_decoder_kind",(safeDecoder.toLowerCase(Locale.ROOT).contains("google")||safeDecoder.toLowerCase(Locale.ROOT).contains("software")||safeDecoder.toLowerCase(Locale.ROOT).contains("c2.android")?"logiciel":"matériel / fournisseur"))
                         .putLong("smart_repair_last_decoder_init_ms",initializationDurationMs)
                         .putLong("smart_repair_last_decoder_at",System.currentTimeMillis()).apply();
                     android.util.Log.i("MTv-Codec","Video decoder initialized: "+safeDecoder+" initMs="+initializationDurationMs);
