@@ -57,6 +57,19 @@ public final class PlaybackDiagnostics {
         edit.putInt(countKey, prefs.getInt(countKey, 0) + 1).apply();
     }
 
+    /** Captures the active codec context at the exact moment a video codec fails. */
+    public static void recordCodecFailure(Context context, String errorType) {
+        if (context == null) return;
+        SharedPreferences prefs = context.getApplicationContext()
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        prefs.edit()
+            .putString("smart_repair_last_codec_error_type", clean(errorType, 80))
+            .putString("smart_repair_last_codec_error_decoder", clean(prefs.getString("smart_repair_last_video_decoder", "Non détecté"), 100))
+            .putString("smart_repair_last_codec_error_format", clean(prefs.getString("smart_repair_last_video_format", "Non détecté"), 100))
+            .putLong("smart_repair_last_codec_error_at", System.currentTimeMillis())
+            .apply();
+    }
+
     public static String categoryFor(int code) {
         if (code >= 2000 && code < 3000) return "RÉSEAU";
         if (code >= 3000 && code < 4000) return "FORMAT / CONTENEUR";
@@ -86,6 +99,13 @@ public final class PlaybackDiagnostics {
         report.append("Dernier décodeur vidéo : ").append(prefs.getString("smart_repair_last_video_decoder", "Non détecté")).append(" (").append(prefs.getString("smart_repair_last_decoder_kind", "type inconnu")).append(") • initialisation ")
             .append(prefs.getLong("smart_repair_last_decoder_init_ms", 0L)).append(" ms").append('\n');
         report.append("Format vidéo observé : ").append(prefs.getString("smart_repair_last_video_format", "Non détecté")).append('\n');
+        long codecErrorAt = prefs.getLong("smart_repair_last_codec_error_at", 0L);
+        if (codecErrorAt > 0L) {
+            report.append("Dernière erreur codec : ").append(new SimpleDateFormat("dd/MM/yyyy HH:mm:ss", Locale.getDefault()).format(new Date(codecErrorAt)))
+                .append(" • ").append(prefs.getString("smart_repair_last_codec_error_type", "inconnue"))
+                .append(" • décodeur : ").append(prefs.getString("smart_repair_last_codec_error_decoder", "Non détecté"))
+                .append(" • format : ").append(prefs.getString("smart_repair_last_codec_error_format", "Non détecté")).append('\n');
+        }
         report.append("Images vidéo perdues cumulées : ").append(prefs.getInt("smart_repair_dropped_video_frames", 0)).append('\n');
 
         report.append("Événements réseau : ").append(count(prefs, "réseau")).append('\n');
