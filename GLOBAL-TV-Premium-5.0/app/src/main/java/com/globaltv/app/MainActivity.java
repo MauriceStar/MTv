@@ -45,6 +45,7 @@ import android.webkit.WebChromeClient;
 
 /** GLOBAL TV Premium - Android TV / Google TV. */
 public class MainActivity extends AppCompatActivity {
+    private static volatile boolean crashBreadcrumbHandlerInstalled=false;
     private static final String DEFAULT_PLAYLIST="https://iptv-org.github.io/iptv/index.m3u";
     private static final String[] BUILT_IN_PLAYLISTS={
         "https://iptv-org.github.io/iptv/countries/fr.m3u",
@@ -325,7 +326,7 @@ private String[] progressiveSearchTokens=new String[0];
         final long bytesRead;
         M3uAppendResult(int count,boolean truncated,long linesRead,long bytesRead){this.count=count;this.truncated=truncated;this.linesRead=linesRead;this.bytesRead=bytesRead;}
     }
-    @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getPreferences(0);Set<String> savedIncompleteSources=prefs.getStringSet("incomplete_m3u_sources",new LinkedHashSet<>());if(savedIncompleteSources!=null)incompleteM3uSources.addAll(savedIncompleteSources);AutoPilotScheduler.sync(this);
+    @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getPreferences(0);installCrashBreadcrumbHandler();applyCrashSafeMode();Set<String> savedIncompleteSources=prefs.getStringSet("incomplete_m3u_sources",new LinkedHashSet<>());if(savedIncompleteSources!=null)incompleteM3uSources.addAll(savedIncompleteSources);AutoPilotScheduler.sync(this);
         activeProfile=prefs.getString("active_profile",PROFILE_ADULT);
         configureMemoryBudget();
         loadProfileFavoriteData();Set<String> priorPlayable=prefs.getStringSet("recently_playable",new LinkedHashSet<>());if(priorPlayable!=null)recentlyPlayable.addAll(priorPlayable);while(recentlyPlayable.size()>250)recentlyPlayable.remove(recentlyPlayable.iterator().next());Set<String> savedPlaylistSources=prefs.getStringSet("m3u_sources",new LinkedHashSet<>());
@@ -334,6 +335,33 @@ private String[] progressiveSearchTokens=new String[0];
         if(savedPlaylistSources!=null)for(String savedSource:savedPlaylistSources)if(savedSource!=null&&!savedSource.trim().isEmpty())playlistSources.add(savedSource);
         prefs.edit().putStringSet("m3u_sources",new LinkedHashSet<>(playlistSources)).apply();
         epgUrl=prefs.getString("epg_url","");mtvPlaylistUrl=prefs.getString("mtv_playlist_url","");lastPlayedUrl=prefs.getString("last_url","");buildUi();showBrandSplash();loadCachedCatalogThenRefresh();if(!epgUrl.isEmpty())loadEpg(epgUrl);}
+    private void installCrashBreadcrumbHandler(){
+        if(crashBreadcrumbHandlerInstalled)return;
+        synchronized(MainActivity.class){
+            if(crashBreadcrumbHandlerInstalled)return;
+            final android.content.Context app=getApplicationContext();
+            final Thread.UncaughtExceptionHandler previous=Thread.getDefaultUncaughtExceptionHandler();
+            Thread.setDefaultUncaughtExceptionHandler((thread,error)->{
+                try{
+                    android.content.SharedPreferences crashPrefs=app.getSharedPreferences("MainActivity",MODE_PRIVATE);
+                    String type=error==null?"Unknown":error.getClass().getSimpleName();
+                    String top="inconnue";
+                    if(error!=null&&error.getStackTrace()!=null&&error.getStackTrace().length>0){StackTraceElement frame=error.getStackTrace()[0];top=frame.getClassName()+"."+frame.getMethodName()+":"+frame.getLineNumber();}
+                    if(top.length()>180)top=top.substring(0,180);
+                    crashPrefs.edit().putBoolean("crash_guard_pending",true).putLong("crash_guard_last_at",System.currentTimeMillis()).putString("crash_guard_last_type",type).putString("crash_guard_last_thread",thread==null?"inconnue":thread.getName()).putString("crash_guard_last_frame",top).putInt("crash_guard_total",crashPrefs.getInt("crash_guard_total",0)+1).commit();
+                }catch(Throwable breadcrumbError){android.util.Log.e("MTv-CrashGuard","Unable to persist crash breadcrumb",breadcrumbError);}
+                if(previous!=null)previous.uncaughtException(thread,error);
+            });
+            crashBreadcrumbHandlerInstalled=true;
+        }
+    }
+    private void applyCrashSafeMode(){
+        if(prefs==null||!prefs.getBoolean("crash_guard_pending",false))return;
+        maxRenderItems=Math.min(maxRenderItems,60);
+        prefs.edit().putBoolean("crash_guard_safe_mode",true).putInt("crash_guard_recoveries",prefs.getInt("crash_guard_recoveries",0)+1).apply();
+        android.util.Log.w("MTv-CrashGuard","Previous abnormal exit detected; temporary conservative catalog rendering enabled");
+        mainHandler.postDelayed(()->{if(!destroyed&&prefs!=null){prefs.edit().putBoolean("crash_guard_pending",false).putBoolean("crash_guard_safe_mode",false).apply();android.util.Log.i("MTv-CrashGuard","Stable launch window reached; normal rendering budget restored on next render");}},120000L);
+    }
     // Adapte le nombre de cartes rendues à la classe mémoire réelle de l'appareil.
     // Le catalogue reste complet en mémoire (plafonné), seule la vue est limitée.
     private void configureMemoryBudget(){
