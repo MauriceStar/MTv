@@ -92,6 +92,9 @@ private String[] progressiveSearchTokens=new String[0];
     // Petit cache LRU des rubriques calculées : strictement borné pour les TV Box.
     private final java.util.LinkedHashMap<String,List<MediaEntry>> catalogResultCache=new java.util.LinkedHashMap<>(4,0.75f,true);
     private int catalogResultCacheItems=0;
+    // Pression mémoire observée : n'affecte jamais les données persistantes du profil.
+    private volatile int lastMemoryTrimLevel=0;
+    private static final int MAX_NORMALIZED_SEARCH_CACHE=2500;
 
     private final Set<String> countedWatchUrls = new HashSet<>();
 
@@ -1944,14 +1947,61 @@ private boolean matchesAny(String value,String... terms){
     private synchronized List<MediaEntry> getCachedCatalogResult(String key){
         return catalogResultCache.get(key);
     }
+    private boolean isMemoryConstrained(){
+        try{
+            ActivityManager manager=(ActivityManager)getSystemService(Context.ACTIVITY_SERVICE);
+            ActivityManager.MemoryInfo info=new ActivityManager.MemoryInfo();
+            if(manager!=null)manager.getMemoryInfo(info);
+            if(info.lowMemory)return true;
+            long total=info.totalMem;
+            return total>0L&&info.availMem<Math.max(192L*1024L*1024L,total/12L);
+        }catch(Exception memoryInfoError){
+            android.util.Log.w("MTv-Memory","Unable to inspect available memory",memoryInfoError);
+            return lastMemoryTrimLevel>=ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW;
+        }
+    }
+    private synchronized void trimDisposableMemoryCaches(boolean aggressive){
+        try{
+            catalogResultCache.clear();
+            catalogResultCacheItems=0;
+            normalizedSearchIndex.clear();
+            homeFeaturedCache=null;
+            if(!progressiveSearchInFlight){
+                progressiveSearchResults.clear();
+                progressiveSearchCacheQuery="";
+                progressiveSearchCacheAt=0L;
+                progressiveSearchTokens=new String[0];
+            }
+            if(aggressive)lastRenderedSourceSnapshot=null;
+        }catch(RuntimeException trimError){
+            android.util.Log.w("MTv-Memory","Unable to trim temporary catalog caches",trimError);
+        }
+    }
+    private void cacheNormalizedSearchValue(String identity,String value){
+        if(identity==null||identity.isEmpty()||value==null)return;
+        if(isMemoryConstrained()){
+            normalizedSearchIndex.clear();
+            return;
+        }
+        normalizedSearchIndex.put(identity,value);
+        if(normalizedSearchIndex.size()>MAX_NORMALIZED_SEARCH_CACHE){
+            java.util.Iterator<String> keys=normalizedSearchIndex.keySet().iterator();
+            int removed=0;
+            while(keys.hasNext()&&removed<500){keys.next();keys.remove();removed++;}
+        }
+    }
     private synchronized void cacheCatalogResult(String key,List<MediaEntry> result){
         if(key==null||result==null||result.isEmpty()||result.size()>1800)return;
+        boolean constrained=isMemoryConstrained();
+        int maxEntries=constrained?2:4;
+        int maxItems=constrained?1200:3500;
+        if(constrained&&result.size()>900)return;
         List<MediaEntry> previous=catalogResultCache.remove(key);
         if(previous!=null)catalogResultCacheItems-=previous.size();
         catalogResultCache.put(key,Collections.unmodifiableList(new ArrayList<>(result)));
         catalogResultCacheItems+=result.size();
         java.util.Iterator<Map.Entry<String,List<MediaEntry>>> it=catalogResultCache.entrySet().iterator();
-        while((catalogResultCache.size()>4||catalogResultCacheItems>3500)&&it.hasNext()){
+        while((catalogResultCache.size()>maxEntries||catalogResultCacheItems>maxItems)&&it.hasNext()){
             Map.Entry<String,List<MediaEntry>> eldest=it.next();
             catalogResultCacheItems-=eldest.getValue().size();
             it.remove();
@@ -3127,7 +3177,7 @@ private boolean matchesAny(String value,String... terms){
                 entry.duration,entry.genre,entry.cast,entry.director,entry.seriesTitle};
             for(String value:values){String normalized=epgLookupKey(value);if(!normalized.isEmpty())fields.append(normalized).append(' ');}
             base=fields.toString();
-            if(!identity.isEmpty())normalizedSearchIndex.put(identity,base);
+            if(!identity.isEmpty())cacheNormalizedSearchValue(identity,base);
         }
         String current=epgLookupKey(findEpgProgram(epgNow,entry));
         String next=epgLookupKey(findEpgProgram(epgNext,entry));
@@ -3262,15 +3312,21 @@ private boolean matchesAny(String value,String... terms){
     }
     @Override public void onTrimMemory(int level){
         super.onTrimMemory(level);
-        // Glide libere ses caches selon le niveau de pression mémoire.
-        // clearMemory() est synchrone sur le thread UI et peut figer la navigation sur les TV Box.
+        lastMemoryTrimLevel=level;
+        // Les caches de résultats et d'index sont temporaires : les données utilisateur restent intactes.
+        if(level>=ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW){
+            trimDisposableMemoryCaches(level>=ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL);
+        }
+        // Glide adapte ses caches sans appeler clearMemory() sur le thread UI.
         try{com.bumptech.glide.Glide.get(this).trimMemory(level);}catch(Exception memoryError){
             android.util.Log.w("MTv-Memory","Glide trimMemory failed",memoryError);
         }
     }
     @Override public void onLowMemory(){
         super.onLowMemory();
-        try{com.bumptech.glide.Glide.get(this).trimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE);}
+        lastMemoryTrimLevel=ComponentCallbacks2.TRIM_MEMORY_COMPLETE;
+        trimDisposableMemoryCaches(true);
+        try{com.bumptech.glide.Glide.get(this).trimMemory(ComponentCallbacks2.TRIM_MEMORY_COMPLETE);}
         catch(Exception memoryError){android.util.Log.w("MTv-Memory","Emergency image cache trim failed",memoryError);}
     }
     @Override protected void onStart(){super.onStart();activityStarted=true;if(player!=null)startVideoFreezeWatchdog(player);if(resumePlaybackOnStart&&player!=null){resumePlaybackOnStart=false;if(resumePlaybackNeedsPrepare){resumePlaybackNeedsPrepare=false;try{player.prepare();}catch(RuntimeException resumeError){android.util.Log.w("MTv-Player","Unable to resume deferred playback preparation",resumeError);}}player.play();}if(isWebSection(section)&&mtvWebView!=null){try{mtvWebView.onResume();mtvWebView.resumeTimers();}catch(Exception webError){android.util.Log.w("MTv-WebView","Unable to resume WebView",webError);}}if(playbackSaveRunnable!=null)mainHandler.postDelayed(playbackSaveRunnable,15000L);}
