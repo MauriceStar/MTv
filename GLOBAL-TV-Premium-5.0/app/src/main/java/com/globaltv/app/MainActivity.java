@@ -94,6 +94,8 @@ private String[] progressiveSearchTokens=new String[0];
     private int catalogResultCacheItems=0;
     // Pression mémoire observée : n'affecte jamais les données persistantes du profil.
     private volatile int lastMemoryTrimLevel=0;
+    private volatile long memoryInfoLastCheckAt=0L;
+    private volatile boolean memoryConstrainedCached=false;
     private static final int MAX_NORMALIZED_SEARCH_CACHE=2500;
 
     private final Set<String> countedWatchUrls = new HashSet<>();
@@ -1948,16 +1950,22 @@ private boolean matchesAny(String value,String... terms){
         return catalogResultCache.get(key);
     }
     private boolean isMemoryConstrained(){
-        try{
-            ActivityManager manager=(ActivityManager)getSystemService(Context.ACTIVITY_SERVICE);
-            ActivityManager.MemoryInfo info=new ActivityManager.MemoryInfo();
-            if(manager!=null)manager.getMemoryInfo(info);
-            if(info.lowMemory)return true;
-            long total=info.totalMem;
-            return total>0L&&info.availMem<Math.max(192L*1024L*1024L,total/12L);
-        }catch(Exception memoryInfoError){
-            android.util.Log.w("MTv-Memory","Unable to inspect available memory",memoryInfoError);
-            return lastMemoryTrimLevel>=ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW;
+        long now=SystemClock.elapsedRealtime();
+        if(now-memoryInfoLastCheckAt<10000L)return memoryConstrainedCached;
+        synchronized(this){
+            if(now-memoryInfoLastCheckAt<10000L)return memoryConstrainedCached;
+            try{
+                ActivityManager manager=(ActivityManager)getSystemService(Context.ACTIVITY_SERVICE);
+                ActivityManager.MemoryInfo info=new ActivityManager.MemoryInfo();
+                if(manager!=null)manager.getMemoryInfo(info);
+                long total=info.totalMem;
+                memoryConstrainedCached=info.lowMemory||(total>0L&&info.availMem<Math.max(192L*1024L*1024L,total/12L));
+            }catch(Exception memoryInfoError){
+                android.util.Log.w("MTv-Memory","Unable to inspect available memory",memoryInfoError);
+                memoryConstrainedCached=lastMemoryTrimLevel>=ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW;
+            }
+            memoryInfoLastCheckAt=now;
+            return memoryConstrainedCached;
         }
     }
     private synchronized void trimDisposableMemoryCaches(boolean aggressive){
@@ -3313,6 +3321,9 @@ private boolean matchesAny(String value,String... terms){
     @Override public void onTrimMemory(int level){
         super.onTrimMemory(level);
         lastMemoryTrimLevel=level;
+        if(level>=ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW)memoryConstrainedCached=true;
+        else if(level<ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW)memoryConstrainedCached=false;
+        memoryInfoLastCheckAt=SystemClock.elapsedRealtime();
         // Les caches de résultats et d'index sont temporaires : les données utilisateur restent intactes.
         if(level>=ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW){
             trimDisposableMemoryCaches(level>=ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL);
@@ -3325,6 +3336,8 @@ private boolean matchesAny(String value,String... terms){
     @Override public void onLowMemory(){
         super.onLowMemory();
         lastMemoryTrimLevel=ComponentCallbacks2.TRIM_MEMORY_COMPLETE;
+        memoryConstrainedCached=true;
+        memoryInfoLastCheckAt=SystemClock.elapsedRealtime();
         trimDisposableMemoryCaches(true);
         try{com.bumptech.glide.Glide.get(this).trimMemory(ComponentCallbacks2.TRIM_MEMORY_COMPLETE);}
         catch(Exception memoryError){android.util.Log.w("MTv-Memory","Emergency image cache trim failed",memoryError);}
