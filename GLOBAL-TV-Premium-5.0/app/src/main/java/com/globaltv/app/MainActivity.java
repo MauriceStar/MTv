@@ -2030,6 +2030,24 @@ private boolean matchesAny(String value,String... terms){
         if(mime!=null)builder.setMimeType(mime);
         return builder.build();
     }
+    private void recordDevicePlaybackSnapshot(){
+        try{
+            android.app.ActivityManager manager=(android.app.ActivityManager)getSystemService(ACTIVITY_SERVICE);
+            android.app.ActivityManager.MemoryInfo memory=new android.app.ActivityManager.MemoryInfo();
+            if(manager!=null)manager.getMemoryInfo(memory);
+            String manufacturer=android.os.Build.MANUFACTURER==null?"inconnu":android.os.Build.MANUFACTURER;
+            String model=android.os.Build.MODEL==null?"inconnu":android.os.Build.MODEL;
+            long availableMb=manager==null?0L:memory.availMem/(1024L*1024L);
+            long totalMb=manager==null?0L:memory.totalMem/(1024L*1024L);
+            if(prefs!=null)prefs.edit()
+                .putString("smart_repair_device",manufacturer+" "+model+" • Android "+android.os.Build.VERSION.RELEASE+" (API "+android.os.Build.VERSION.SDK_INT+")")
+                .putLong("smart_repair_available_ram_mb",availableMb)
+                .putLong("smart_repair_total_ram_mb",totalMb)
+                .putLong("smart_repair_device_snapshot_at",System.currentTimeMillis()).apply();
+        }catch(Exception diagnosticError){
+            android.util.Log.w("MTv-Diagnostics","Unable to capture device snapshot",diagnosticError);
+        }
+    }
     private void startPlayer(MediaEntry c){
         if(PROFILE_CHILD.equals(activeProfile)&&isAdultEntry(c)){
             Toast.makeText(this,"Ce contenu est masqué par le profil Enfant.",Toast.LENGTH_SHORT).show();return;
@@ -2038,7 +2056,7 @@ private boolean matchesAny(String value,String... terms){
             Toast.makeText(this,"Adresse du flux invalide",Toast.LENGTH_LONG).show();return;
         }
         try{
-            savePlaybackPosition();releasePlayer();currentEntry=c;
+            recordDevicePlaybackSnapshot();savePlaybackPosition();releasePlayer();currentEntry=c;
             androidx.media3.exoplayer.DefaultRenderersFactory renderersFactory=new androidx.media3.exoplayer.DefaultRenderersFactory(getApplicationContext()).setEnableDecoderFallback(true);
             // Limite la mémoire tampon sur les TV Box modestes sans supprimer la marge nécessaire aux flux instables.
             androidx.media3.exoplayer.LoadControl loadControl=new androidx.media3.exoplayer.DefaultLoadControl.Builder()
@@ -2071,6 +2089,28 @@ private boolean matchesAny(String value,String... terms){
             if(wideLayout)playerArea.addView(catalogContainer,new LinearLayout.LayoutParams(0,-1,0.38f));
             else playerArea.addView(catalogContainer,new LinearLayout.LayoutParams(-1,0,1f));
             final ExoPlayer activePlayer=player;
+            // Mesures réelles du décodeur vidéo pour distinguer un problème réseau d'un codec instable.
+            activePlayer.addAnalyticsListener(new androidx.media3.exoplayer.analytics.AnalyticsListener(){
+                @Override public void onVideoDecoderInitialized(EventTime eventTime,String decoderName,long initializedTimestampMs,long initializationDurationMs){
+                    String safeDecoder=decoderName==null?"inconnu":decoderName.replaceAll("[\\r\\n\\t]"," ");
+                    if(prefs!=null)prefs.edit().putString("smart_repair_last_video_decoder",safeDecoder)
+                        .putLong("smart_repair_last_decoder_init_ms",initializationDurationMs)
+                        .putLong("smart_repair_last_decoder_at",System.currentTimeMillis()).apply();
+                    android.util.Log.i("MTv-Codec","Video decoder initialized: "+safeDecoder+" initMs="+initializationDurationMs);
+                }
+                @Override public void onDroppedVideoFrames(EventTime eventTime,int droppedFrames,long elapsedMs){
+                    if(droppedFrames<=0)return;
+                    if(prefs!=null)prefs.edit().putInt("smart_repair_dropped_video_frames",
+                        prefs.getInt("smart_repair_dropped_video_frames",0)+droppedFrames)
+                        .putLong("smart_repair_last_dropped_frames_at",System.currentTimeMillis()).apply();
+                    android.util.Log.w("MTv-Codec","Dropped video frames="+droppedFrames+" elapsedMs="+elapsedMs);
+                }
+                @Override public void onVideoCodecError(EventTime eventTime,Exception videoCodecError){
+                    String type=videoCodecError==null?"CodecError":videoCodecError.getClass().getSimpleName();
+                    PlaybackDiagnostics.record(MainActivity.this,4001,safeHost(c.url),type);
+                    android.util.Log.e("MTv-Codec","Video codec failure type="+type,videoCodecError);
+                }
+            });
             lastPlayedUrl=c.url;long resumePosition=("live".equals(c.type)||"m3u".equals(c.type))?0L:historyPosition(c);pendingResumePosition=0L;
             recordHistoryEntry(c);
             List<MediaEntry> queue=playableQueue(c);ArrayList<MediaItem> mediaItems=new ArrayList<>();int startIndex=0;
