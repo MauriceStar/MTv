@@ -52,7 +52,11 @@ final class CatalogRecyclerAdapter extends RecyclerView.Adapter<CatalogRecyclerA
         final String url;
         final int previousPosition;
         final boolean favoriteFocused;
-        FocusSnapshot(String url,int previousPosition,boolean favoriteFocused){this.url=url;this.previousPosition=previousPosition;this.favoriteFocused=favoriteFocused;}
+        final boolean playlistFocused;
+        FocusSnapshot(String url,int previousPosition,boolean favoriteFocused,boolean playlistFocused){
+            this.url=url;this.previousPosition=previousPosition;
+            this.favoriteFocused=favoriteFocused;this.playlistFocused=playlistFocused;
+        }
     }
 
     @Override public void onAttachedToRecyclerView(RecyclerView recyclerView){
@@ -288,7 +292,8 @@ final class CatalogRecyclerAdapter extends RecyclerView.Adapter<CatalogRecyclerA
         int previousPosition=recycler.getChildAdapterPosition(direct);
         if(previousPosition==RecyclerView.NO_POSITION)return null;
         boolean favorite=holder instanceof Holder&&focused==((Holder)holder).favorite;
-        return new FocusSnapshot((String)tag,previousPosition,favorite);
+        boolean playlist=holder instanceof Holder&&focused==((Holder)holder).playlist;
+        return new FocusSnapshot((String)tag,previousPosition,favorite,playlist);
     }
 
     private boolean containsUrl(List<MainActivity.MediaEntry> values,String url){
@@ -314,7 +319,8 @@ final class CatalogRecyclerAdapter extends RecyclerView.Adapter<CatalogRecyclerA
             if(position<0)return;
             RecyclerView.ViewHolder holder=recycler.findViewHolderForAdapterPosition(position);
             if(holder instanceof Holder){
-                View target=snapshot.favoriteFocused?((Holder)holder).favorite:holder.itemView;
+                View target=snapshot.favoriteFocused?((Holder)holder).favorite:
+                    snapshot.playlistFocused?((Holder)holder).playlist:holder.itemView;
                 if(!target.hasFocus())target.requestFocus();
             }else{
                 recycler.scrollToPosition(position);
