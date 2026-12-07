@@ -1553,7 +1553,7 @@ private boolean matchesAny(String value,String... terms){
     }
     private TextView playerControl(String glyph,String description,Runnable action){
         TextView button=text(glyph,19,Color.WHITE,true);button.setGravity(Gravity.CENTER);button.setContentDescription(description);button.setFocusable(true);button.setClickable(true);button.setBackground(bg(CARD,10));
-        button.setOnFocusChangeListener((v,focused)->stylePlayerButton((TextView)v,focused));button.setOnClickListener(v->{if(action!=null)action.run();});return button;
+        button.setOnFocusChangeListener((v,focused)->stylePlayerButton((TextView)v,focused));button.setOnClickListener(v->{if(action==null||destroyed||player==null)return;try{action.run();}catch(RuntimeException controlError){android.util.Log.w("MTv-Player","Player control ignored after a lifecycle change: "+description,controlError);try{savePlaybackPosition();}catch(RuntimeException saveError){android.util.Log.w("MTv-Player","Unable to save after player-control error",saveError);}try{releasePlayer();}catch(RuntimeException releaseError){android.util.Log.w("MTv-Player","Unable to recover after player-control error",releaseError);}if(!isFinishing())Toast.makeText(this,"Le lecteur a été réinitialisé pour protéger l’application.",Toast.LENGTH_SHORT).show();}});return button;
     }
     private String homeCategoriesKey(){return PROFILE_CHILD.equals(activeProfile)?"home_categories_child":"home_categories_adult";}
     private String[][] homeQuickCategories(){
@@ -3335,11 +3335,18 @@ private boolean matchesAny(String value,String... terms){
     private EditText field(String hint){EditText e=new EditText(this);e.setSingleLine(true);e.setTextColor(Color.WHITE);e.setHintTextColor(MUTED);e.setHint(hint);e.setPadding(dp(10),dp(6),dp(10),dp(6));return e;}
     @Override public boolean dispatchKeyEvent(android.view.KeyEvent event){
         if(event.getAction()==KeyEvent.ACTION_DOWN&&event.getRepeatCount()==0&&player!=null&&playerView!=null){
-            int code=event.getKeyCode();
-            boolean next=code==KeyEvent.KEYCODE_MEDIA_NEXT||code==KeyEvent.KEYCODE_CHANNEL_UP||code==KeyEvent.KEYCODE_PAGE_DOWN||code==KeyEvent.KEYCODE_P;
-            boolean previous=code==KeyEvent.KEYCODE_MEDIA_PREVIOUS||code==KeyEvent.KEYCODE_CHANNEL_DOWN||code==KeyEvent.KEYCODE_PAGE_UP;
-            if(next){if(player.hasNextMediaItem())player.seekToNextMediaItem();return true;}
-            if(previous){if(player.hasPreviousMediaItem())player.seekToPreviousMediaItem();return true;}
+            try{
+                int code=event.getKeyCode();
+                boolean next=code==KeyEvent.KEYCODE_MEDIA_NEXT||code==KeyEvent.KEYCODE_CHANNEL_UP||code==KeyEvent.KEYCODE_PAGE_DOWN||code==KeyEvent.KEYCODE_P;
+                boolean previous=code==KeyEvent.KEYCODE_MEDIA_PREVIOUS||code==KeyEvent.KEYCODE_CHANNEL_DOWN||code==KeyEvent.KEYCODE_PAGE_UP;
+                if(next){if(player.hasNextMediaItem())player.seekToNextMediaItem();return true;}
+                if(previous){if(player.hasPreviousMediaItem())player.seekToPreviousMediaItem();return true;}
+            }catch(RuntimeException keyError){
+                android.util.Log.w("MTv-Player","Ignoring remote-key event from an inactive player",keyError);
+                try{savePlaybackPosition();}catch(RuntimeException saveError){android.util.Log.w("MTv-Player","Unable to save after stale remote-key event",saveError);}
+                try{releasePlayer();}catch(RuntimeException releaseError){android.util.Log.w("MTv-Player","Unable to recover stale player after remote-key event",releaseError);}
+                return true;
+            }
         }
         if(event.getAction()==KeyEvent.ACTION_DOWN&&event.getKeyCode()==KeyEvent.KEYCODE_BACK){
             if(webCustomView!=null){hideWebCustomView();return true;}
@@ -3382,8 +3389,8 @@ private boolean matchesAny(String value,String... terms){
         try{com.bumptech.glide.Glide.get(this).trimMemory(ComponentCallbacks2.TRIM_MEMORY_COMPLETE);}
         catch(Exception memoryError){android.util.Log.w("MTv-Memory","Emergency image cache trim failed",memoryError);}
     }
-    @Override protected void onStart(){super.onStart();activityStarted=true;if(player!=null)startVideoFreezeWatchdog(player);if(resumePlaybackOnStart&&player!=null){resumePlaybackOnStart=false;if(resumePlaybackNeedsPrepare){resumePlaybackNeedsPrepare=false;try{player.prepare();}catch(RuntimeException resumeError){android.util.Log.w("MTv-Player","Unable to resume deferred playback preparation",resumeError);}}player.play();}if(isWebSection(section)&&mtvWebView!=null){try{mtvWebView.onResume();mtvWebView.resumeTimers();}catch(Exception webError){android.util.Log.w("MTv-WebView","Unable to resume WebView",webError);}}if(playbackSaveRunnable!=null)mainHandler.postDelayed(playbackSaveRunnable,15000L);}
-    @Override protected void onStop(){super.onStop();activityStarted=false;stopVideoFreezeWatchdog();if(playbackSaveRunnable!=null)mainHandler.removeCallbacks(playbackSaveRunnable);if(webCustomView!=null)hideWebCustomView();if(mtvWebView!=null){try{mtvWebView.onPause();mtvWebView.pauseTimers();}catch(Exception webError){android.util.Log.w("MTv-WebView","Unable to pause WebView",webError);}}if(isWebSection(section))navigateTo("ACCUEIL");if(player!=null){boolean shouldResume=player.getPlayWhenReady();if(pendingPlaybackRetry!=null){mainHandler.removeCallbacks(pendingPlaybackRetry);pendingPlaybackRetry=null;resumePlaybackNeedsPrepare=shouldResume;}resumePlaybackOnStart=shouldResume;try{savePlaybackPosition();}catch(RuntimeException saveError){android.util.Log.w("MTv-Lifecycle","Unable to save playback state during backgrounding",saveError);}try{player.pause();}catch(RuntimeException pauseError){android.util.Log.w("MTv-Lifecycle","Unable to pause player during backgrounding",pauseError);}}}
+    @Override protected void onStart(){super.onStart();activityStarted=true;if(player!=null)startVideoFreezeWatchdog(player);if(resumePlaybackOnStart&&player!=null){resumePlaybackOnStart=false;if(resumePlaybackNeedsPrepare){resumePlaybackNeedsPrepare=false;try{player.prepare();}catch(RuntimeException resumeError){android.util.Log.w("MTv-Player","Unable to resume deferred playback preparation",resumeError);}}try{player.play();}catch(RuntimeException resumeError){android.util.Log.w("MTv-Player","Playback resume skipped after lifecycle change",resumeError);}}if(isWebSection(section)&&mtvWebView!=null){try{mtvWebView.onResume();mtvWebView.resumeTimers();}catch(Exception webError){android.util.Log.w("MTv-WebView","Unable to resume WebView",webError);}}if(playbackSaveRunnable!=null)mainHandler.postDelayed(playbackSaveRunnable,15000L);}
+    @Override protected void onStop(){super.onStop();activityStarted=false;stopVideoFreezeWatchdog();if(playbackSaveRunnable!=null)mainHandler.removeCallbacks(playbackSaveRunnable);if(webCustomView!=null)hideWebCustomView();if(mtvWebView!=null){try{mtvWebView.onPause();mtvWebView.pauseTimers();}catch(Exception webError){android.util.Log.w("MTv-WebView","Unable to pause WebView",webError);}}if(isWebSection(section))navigateTo("ACCUEIL");if(player!=null){boolean shouldResume=false;try{shouldResume=player.getPlayWhenReady();}catch(RuntimeException stateError){android.util.Log.w("MTv-Lifecycle","Unable to read player state while stopping",stateError);}if(pendingPlaybackRetry!=null){mainHandler.removeCallbacks(pendingPlaybackRetry);pendingPlaybackRetry=null;resumePlaybackNeedsPrepare=shouldResume;}resumePlaybackOnStart=shouldResume;try{savePlaybackPosition();}catch(RuntimeException saveError){android.util.Log.w("MTv-Lifecycle","Unable to save playback state during backgrounding",saveError);}try{player.pause();}catch(RuntimeException pauseError){android.util.Log.w("MTv-Lifecycle","Unable to pause player during backgrounding",pauseError);}}}
     @Override protected void onDestroy(){
         destroyed=true;catalogRequestId++;m3uLoadRequestId++;m3uCatalogLoading=false;progressiveCategoryScanGeneration++;pendingProgressiveCategorySection="";mtvPlaylistRequestId++;epgRequestId++;if(pendingSearch!=null)mainHandler.removeCallbacks(pendingSearch);
         if(webCustomView!=null)hideWebCustomView();
