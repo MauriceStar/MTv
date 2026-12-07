@@ -489,7 +489,7 @@ private String[] progressiveSearchTokens=new String[0];
         sidebarScroll=new ScrollView(this);sidebarScroll.setFillViewport(true);sidebarScroll.setVerticalScrollBarEnabled(true);sidebarScroll.setScrollbarFadingEnabled(false);sidebarScroll.setSmoothScrollingEnabled(true);sidebarScroll.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);sidebarShell.addView(sidebarScroll,new LinearLayout.LayoutParams(-1,0,1f));
         sidebar=column();sidebar.setPadding(dp(18),dp(8),dp(12),dp(14));sidebar.setBackgroundColor(0xFF100D08);sidebarScroll.addView(sidebar,new ScrollView.LayoutParams(-1,-2));
         addNavSectionLabel("DÉCOUVRIR");
-        addNav("⌂   Accueil","ACCUEIL");addNav("▣   TV en direct","TV EN DIRECT");addNav("📻   Radio","RADIO");addNav("⚽   Sports","SPORTS");addNav("♫   Musique","MUSIQUE");addNav("▶   Films","FILMS");addNav("🎬   Cinéma","CINÉMA");addNav("▤   Séries","SÉRIES");addNav("🎭   Divertissement","DIVERTISSEMENT");addNav("▤   Actualités","INFOS");addNav("🎥   Documentaire","DOCUMENTAIRE");addNav("📰   Magazine","MAGAZINE");addNav("🧒   Jeunesse","JEUNESSE");addNav("💃   Novelas","NOVELAS");addNav("✦   Animés","ANIMÉS");addNav("🎓   Éducation","ÉDUCATION");addNav("🔬   Scientifique","SCIENCE & TECHNOLOGIE");addNav("✝   Religion","RELIGION");addNav("♡   Mes favoris","FAVORIS");addNav("◷   Historique","HISTORIQUE");addNav("▦   Guide TV","GUIDE TV");addNav("🌐   AOXTv","MTV");addNav("🌐   WiTv","WITV");addNav("🌐   FrSTv","FRSTV");addNav("🌐   EpiXtv","EPI XTV");addNav("🌐   Braflix","BRAFLIX");
+        addNav("⌂   Accueil","ACCUEIL");addNav("▣   TV en direct","TV EN DIRECT");addNav("📻   Radio","RADIO");addNav("⚽   Sports","SPORTS");addNav("♫   Musique","MUSIQUE");addNav("▶   Films","FILMS");addNav("🎬   Cinéma","CINÉMA");addNav("▤   Séries","SÉRIES");addNav("🎭   Divertissement","DIVERTISSEMENT");addNav("▤   Actualités","INFOS");addNav("🎥   Documentaire","DOCUMENTAIRE");addNav("📰   Magazine","MAGAZINE");addNav("🧒   Jeunesse","JEUNESSE");addNav("💃   Novelas","NOVELAS");addNav("✦   Animés","ANIMÉS");addNav("🎓   Éducation","ÉDUCATION");addNav("🔬   Scientifique","SCIENCE & TECHNOLOGIE");addNav("✝   Religion","RELIGION");addNav("♡   Mes favoris","FAVORIS");addNav("◷   Historique","HISTORIQUE");addNav("▦   Guide TV","GUIDE TV");addNav("🌐   MiTv","MITV");addNav("🌐   AOXTv","MTV");addNav("🌐   WiTv","WITV");addNav("🌐   FrSTv","FRSTV");addNav("🌐   EpiXtv","EPI XTV");addNav("🌐   Braflix","BRAFLIX");
         View spacer=new View(this);sidebar.addView(spacer,new LinearLayout.LayoutParams(1,dp(12)));
         sourceLabel=text("SOURCE : M3U",10,CYAN,true);sourceLabel.setVisibility(View.GONE);sidebar.addView(sourceLabel,new LinearLayout.LayoutParams(-1,dp(28)));
         addNavSectionLabel("CONFIGURATION");
@@ -2715,8 +2715,8 @@ private boolean matchesAny(String value,String... terms){
                 dialog.dismiss();
             }).setNegativeButton("Fermer",null).show();
     }
-    private boolean isWebSection(String target){return "MTV".equals(target)||"WITV".equals(target)||"FRSTV".equals(target)||"EPI XTV".equals(target)||"BRAFLIX".equals(target);}
-    private String webUrlFor(String target){if("WITV".equals(target))return "https://wiflix.mov/";if("FRSTV".equals(target))return "https://french-stream.net/";if("FSLIVE".equals(target))return "https://fstv.one/";if("EPI XTV".equals(target))return "https://www.xnxx.com/";if("DUDETV".equals(target))return "https://theporndude.com/";if("BRAFLIX".equals(target))return "https://braflix.uk/";return "https://oxax.tv/";}
+    private boolean isWebSection(String target){return "MITV".equals(target)||"MTV".equals(target)||"WITV".equals(target)||"FRSTV".equals(target)||"EPI XTV".equals(target)||"BRAFLIX".equals(target);}
+    private String webUrlFor(String target){if("MITV".equals(target))return "https://witv.channel/";if("WITV".equals(target))return "https://wiflix.mov/";if("FRSTV".equals(target))return "https://french-stream.net/";if("FSLIVE".equals(target))return "https://fstv.one/";if("EPI XTV".equals(target))return "https://www.xnxx.com/";if("DUDETV".equals(target))return "https://theporndude.com/";if("BRAFLIX".equals(target))return "https://braflix.uk/";return "https://oxax.tv/";}
     private boolean isAllowedWebNavigation(String targetUrl){
         try{
             Uri target=Uri.parse(targetUrl),current=Uri.parse(activeWebUrl);
@@ -2743,6 +2743,7 @@ private boolean matchesAny(String value,String... terms){
     }
     private void showMtvWebView(){showSiteWebView("https://oxax.tv/");}
     private void showSiteWebView(String url){
+        if(destroyed||isFinishing()||url==null||!(url.startsWith("https://")||url.startsWith("http://")))return;
         if(player!=null||playerView!=null){savePlaybackPosition();releasePlayer();}
         activeWebUrl=url;
         if(mtvWebView==null){
@@ -2908,12 +2909,12 @@ private boolean matchesAny(String value,String... terms){
         if(sidebar!=null)sidebar.setVisibility(View.VISIBLE);
         if(content!=null){content.setPadding(dp(25),dp(18),dp(25),dp(14));for(int i=0;i<content.getChildCount();i++){View child=content.getChildAt(i);if(child!=webContainer)child.setVisibility(View.VISIBLE);}}
         if(mtvWebView!=null){
-            try{mtvWebView.stopLoading();mtvWebView.onPause();mtvWebView.pauseTimers();mtvWebView.loadUrl("about:blank");if(mtvWebView.getParent() instanceof ViewGroup)((ViewGroup)mtvWebView.getParent()).removeView(mtvWebView);mtvWebView.destroy();}catch(Exception error){android.util.Log.w("MTv-WebView","Unable to release WebView",error);}
+            try{mtvWebView.stopLoading();mtvWebView.onPause();mtvWebView.pauseTimers();if(mtvWebView.getParent() instanceof ViewGroup)((ViewGroup)mtvWebView.getParent()).removeView(mtvWebView);mtvWebView.destroy();}catch(Exception error){android.util.Log.w("MTv-WebView","Unable to release WebView",error);}
             mtvWebView=null;
         }
         if(webContainer!=null){if(webContainer.getParent()==content)content.removeView(webContainer);webContainer.removeAllViews();webContainer=null;}
-        chipScroll.setVisibility(View.VISIBLE);status.setVisibility(View.GONE);catalogScroll.setVisibility(View.VISIBLE);if(playerArea!=null)playerArea.setVisibility(View.VISIBLE);
-        root.setBackgroundColor(BG);applyImmersiveMode();
+        if(chipScroll!=null)chipScroll.setVisibility(View.VISIBLE);if(status!=null)status.setVisibility(View.GONE);if(catalogScroll!=null)catalogScroll.setVisibility(View.VISIBLE);if(playerArea!=null)playerArea.setVisibility(View.VISIBLE);
+        if(root!=null)root.setBackgroundColor(BG);applyImmersiveMode();
     }
     private void showMtvPlaylistDialog(){if(!consumeAdultSettingsAccess()){runAdultSettingsAction(()->showMtvPlaylistDialog());return;}
         EditText url=field("URL de playlist M3U autorisée pour MTV");
@@ -3344,7 +3345,7 @@ private boolean matchesAny(String value,String... terms){
             if(webCustomView!=null){hideWebCustomView();return true;}
             if(isWebSection(section)&&mtvWebView!=null&&mtvWebView.getVisibility()==View.VISIBLE){
                 if(webSectionFullscreen){setWebSectionFullscreen(false);TextView currentNav=navViews.get(section);if(currentNav!=null)currentNav.requestFocus();return true;}
-                hideMtvWebView();navigateTo("ACCUEIL");return true;
+                navigateTo("ACCUEIL");return true;
             }
             if(playerView!=null){if(playerFullscreen){togglePlayerExpanded();return true;}savePlaybackPosition();releasePlayer();if(status!=null)status.setVisibility(View.GONE);return true;}
         }
