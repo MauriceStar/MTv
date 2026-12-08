@@ -1954,7 +1954,7 @@ private boolean matchesAny(String value,String... terms){
                 int cachedCount=Math.min(MAX_CATALOG_ITEMS,dao.count());
                 final int pageSize=500;
                 for(int offset=0;offset<cachedCount;offset+=pageSize){
-                    if(request!=catalogRequestId||destroyed)return Collections.emptyList();
+                    if(destroyed)return Collections.emptyList();
                     List<CatalogEntryEntity> page=dao.page(Math.min(pageSize,cachedCount-offset),offset);
                     if(page==null||page.isEmpty())break;
                     for(CatalogEntryEntity row:page){
@@ -1964,7 +1964,7 @@ private boolean matchesAny(String value,String... terms){
                     }
                 }
             }catch(Exception error){android.util.Log.w("MTv-Catalog","Unable to read local catalogue",error);}
-            if(request!=catalogRequestId||destroyed)return Collections.emptyList();
+            if(destroyed)return Collections.emptyList();
             localDatabaseSnapshot=Collections.unmodifiableList(cached);
             localDatabaseLoaded=true;
             return localDatabaseSnapshot;
@@ -2100,8 +2100,9 @@ private boolean matchesAny(String value,String... terms){
             else if(chips!=null&&chips.getChildCount()>0)search.setNextFocusDownId(chips.getChildAt(0).getId());
         }
         executeIo(()->{
-            List<MediaEntry> localSectionSnapshot=universalSearch||sectionSnapshot.equals("MTV")||sectionSnapshot.equals("HISTORIQUE")||sectionSnapshot.equals("FAVORIS")
-                ?Collections.emptyList():getLocalDatabaseSnapshot(sourceSnapshot,request);
+            boolean warmLocalDatabase=!universalSearch&&!sectionSnapshot.equals("MTV")&&!sectionSnapshot.equals("HISTORIQUE")&&!sectionSnapshot.equals("FAVORIS")&&!localDatabaseLoaded;
+            List<MediaEntry> localSectionSnapshot=universalSearch||sectionSnapshot.equals("MTV")||sectionSnapshot.equals("HISTORIQUE")||sectionSnapshot.equals("FAVORIS")||!localDatabaseLoaded
+                ?Collections.emptyList():localDatabaseSnapshot;
             HashSet<String> seenEntries=new HashSet<>();
             ArrayList<MediaEntry> visible;
             if(universalSearch){
@@ -2162,6 +2163,15 @@ private boolean matchesAny(String value,String... terms){
                 if(request!=catalogRequestId||!sectionSnapshot.equals(section))return;
                 displayCatalogResult(result,targetRenderKey,sourceSnapshot,recentSnapshot.hashCode(),renderOptionsKey,sourceCount);
             });
+            // Affiche d'abord les résultats du catalogue déjà en mémoire. La lecture
+            // de la base locale (qui peut contenir jusqu'à 30 000 lignes) ne bloque
+            // plus l'ouverture de la rubrique sur les TV Box.
+            if(warmLocalDatabase){
+                List<MediaEntry> extraLocalEntries=getLocalDatabaseSnapshot(sourceSnapshot,request);
+                if(!destroyed&&request==catalogRequestId&&sectionSnapshot.equals(section)&&!extraLocalEntries.isEmpty()){
+                    postUi(()->{if(!destroyed&&request==catalogRequestId&&sectionSnapshot.equals(section))renderList();});
+                }
+            }
         });
     }
         // Conserve l'élément focalisé lors d'une reconstruction du catalogue.
