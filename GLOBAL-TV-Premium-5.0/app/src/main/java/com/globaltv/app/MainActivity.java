@@ -324,6 +324,14 @@ private String[] progressiveSearchTokens=new String[0];
         String plot="",rating="",year="",duration="",genre="",cast="",director="";
         int seasonNumber=-1,episodeNumber=-1;
         String seriesTitle="";
+        private String sourceName,sourceGroup,sourceTvgId,sourceLanguage;
+        String normalizedName="",normalizedGroup="",normalizedTvgId="",normalizedLanguage="";
+        void refreshNormalizedFields(){
+            if(sourceName!=name){sourceName=name;normalizedName=name==null?"":name.toLowerCase(Locale.ROOT);}
+            if(sourceGroup!=group){sourceGroup=group;normalizedGroup=group==null?"":group.toLowerCase(Locale.ROOT);}
+            if(sourceTvgId!=tvgId){sourceTvgId=tvgId;normalizedTvgId=tvgId==null?"":tvgId.toLowerCase(Locale.ROOT);}
+            if(sourceLanguage!=tvgLanguage){sourceLanguage=tvgLanguage;normalizedLanguage=tvgLanguage==null?"":tvgLanguage.trim().toLowerCase(Locale.ROOT);}
+        }
         MediaEntry(String n,String u,String g,String l,String t){name=n;url=u;group=g;logo=l;type=t;id="";container="m3u8";tvgId="";sourceId="";}
     }
     static class CountingPlaylistInputStream extends BufferedInputStream {
@@ -1443,7 +1451,7 @@ private void loadAllPlaylists(boolean force){
         if(targetSection.equals("RADIO"))return isRadioEntry(c);
         if(targetSection.equals("MUSIQUE"))return isMusicEntry(c)&&!isRadioEntry(c);
         if(targetSection.equals("INFOS"))return isNewsEntry(c);
-        String g=c.group==null?"":c.group.toLowerCase(Locale.ROOT),n=c.name==null?"":c.name.toLowerCase(Locale.ROOT);if(targetSection.equals("FAVORIS")){if(!favorites.contains(c.url))return false;if(activeFilter!=null&&!activeFilter.equals("Tout")){Set<String> group=favoriteGroups.get(activeFilter);return group!=null&&group.contains(c.url);}return true;}if(targetSection.equals("HISTORIQUE"))return hasHistory(c);if(targetSection.equals("GUIDE TV"))return (c.type.equals("live")||c.type.equals("m3u"))&&!c.tvgId.isEmpty()&&!isRadioEntry(c);String type=c.type==null?"":c.type;if(targetSection.equals("TV EN DIRECT"))return (type.equals("live")||type.equals("m3u"))&&!isRadioEntry(c);if(targetSection.equals("FILMS"))return type.equals("movie")||g.contains("movie")||g.contains("film")||g.contains("vod");if(targetSection.equals("SÉRIES"))return type.equals("series")||g.contains("series");String categoryText=g+" "+n+" "+(c.tvgId==null?"":c.tvgId)+" "+(c.genre==null?"":c.genre)+" "+(c.plot==null?"":c.plot)+" "+(c.seriesTitle==null?"":c.seriesTitle);
+        c.refreshNormalizedFields();String g=c.normalizedGroup,n=c.normalizedName;if(targetSection.equals("FAVORIS")){if(!favorites.contains(c.url))return false;if(activeFilter!=null&&!activeFilter.equals("Tout")){Set<String> group=favoriteGroups.get(activeFilter);return group!=null&&group.contains(c.url);}return true;}if(targetSection.equals("HISTORIQUE"))return hasHistory(c);if(targetSection.equals("GUIDE TV"))return (c.type.equals("live")||c.type.equals("m3u"))&&!c.tvgId.isEmpty()&&!isRadioEntry(c);String type=c.type==null?"":c.type;if(targetSection.equals("TV EN DIRECT"))return (type.equals("live")||type.equals("m3u"))&&!isRadioEntry(c);if(targetSection.equals("FILMS"))return type.equals("movie")||g.contains("movie")||g.contains("film")||g.contains("vod");if(targetSection.equals("SÉRIES"))return type.equals("series")||g.contains("series");String categoryText=g+" "+n+" "+(c.tvgId==null?"":c.tvgId)+" "+(c.genre==null?"":c.genre)+" "+(c.plot==null?"":c.plot)+" "+(c.seriesTitle==null?"":c.seriesTitle);
         if(targetSection.equals("ANIMÉS"))return matchesAny(categoryText,"anime","animé","animes","animés","anime tv","anime series","anime movies","animation","animations","animated series","animated movies","cartoon","cartoons","manga","mangas","toon","toons","otaku","shonen","shounen","shojo","shoujo","seinen","isekai","animax","crunchyroll","japanese animation","japanimation","anime japan","dessin animé","dessins animés","dessin anime","animation japonaise","kids animation","children animation");
         if(targetSection.equals("SPORTS"))return matchesAny(categoryText,"sport","football","soccer","basket","tennis","rugby","cricket","formula 1","f1","motogp","volley","boxing","wrestling");
         if(targetSection.equals("CINÉMA"))return c.type.equals("movie")||matchesAny(categoryText,"cinema","cinéma","movie","film","vod");
@@ -1541,18 +1549,22 @@ private void loadAllPlaylists(boolean force){
     }
          private boolean isFrenchLanguageEntry(MediaEntry entry){
          if(entry==null)return false;
-         String language=entry.tvgLanguage==null?"":entry.tvgLanguage.trim().toLowerCase(Locale.ROOT);
+         entry.refreshNormalizedFields();
+         String language=entry.normalizedLanguage;
          if(!language.isEmpty()){
-             if(language.equals("fr")||language.equals("fra")||language.equals("fre")||matchesAny(language,"french","français","francais","francophone"))return true;
-             if(matchesAny(language,"english","anglais","spanish","español","espanol","arabic","arabe","portuguese","português","portugues","german","deutsch","italian","italiano","turkish","russian","русский","hindi"))return false;
+             if(language.equals("fr")||language.equals("fra")||language.equals("fre")||matchesAnyLower(language,"french","français","francais","francophone"))return true;
+             if(matchesAnyLower(language,"english","anglais","spanish","español","espanol","arabic","arabe","portuguese","português","portugues","german","deutsch","italian","italiano","turkish","russian","русский","hindi"))return false;
          }
-         String name=entry.name==null?"":entry.name.toLowerCase(Locale.ROOT);
-         String group=entry.group==null?"":entry.group.toLowerCase(Locale.ROOT);
-         String id=entry.tvgId==null?"":entry.tvgId.toLowerCase(Locale.ROOT);
+         String name=entry.normalizedName,group=entry.normalizedGroup,id=entry.normalizedTvgId;
          String metadata=name+" "+group+" "+id;
-         if(matchesAny(metadata,"francophone","français","francais","french language","langue française","langue francaise","version française","version francaise","en français","en francais"))return true;
-         if(matchesAny(name,"english","anglais","español","espanol","spanish","arabic","arabe","português","portugues","portuguese","deutsch","german","italiano","italian","turkish","russian","hindi"))return false;
-         return matchesAny(metadata,"tv5 monde","tv5monde","france 24","france 2","france 3","france 4","france 5","franceinfo","france info","tf1","m6","arte france","cnews","bfm tv","bfmtv","lci","w9","tfx","canal+","canal plus","rtbf","rtp","radio canada","radio-canada","tva","tele quebec","télé québec","ortb","rti","tvt togo","tv togolaise","nci côte","nci cote");
+         if(matchesAnyLower(metadata,"francophone","français","francais","french language","langue française","langue francaise","version française","version francaise","en français","en francais"))return true;
+         if(matchesAnyLower(name,"english","anglais","español","espanol","spanish","arabic","arabe","português","portugues","portuguese","deutsch","german","italiano","italian","turkish","russian","hindi"))return false;
+         return matchesAnyLower(metadata,"tv5 monde","tv5monde","france 24","france 2","france 3","france 4","france 5","franceinfo","france info","tf1","m6","arte france","cnews","bfm tv","bfmtv","lci","w9","tfx","canal+","canal plus","rtbf","rtp","radio canada","radio-canada","tva","tele quebec","télé québec","ortb","rti","tvt togo","tv togolaise","nci côte","nci cote");
+     }
+     private boolean matchesAnyLower(String value,String... terms){
+        if(value==null)return false;
+        for(String term:terms)if(value.contains(term))return true;
+        return false;
      }
 private boolean matchesAny(String value,String... terms){
         if(value==null)return false;
