@@ -2996,9 +2996,9 @@ private boolean matchesAny(String value,String... terms){
     }
     private void showSettings(){String[] options={"Changer de profil (Adulte / Enfant)","Ajouter une playlist M3U","Gérer les playlists M3U","Connexion Xtream Codes","Configurer le guide TV (XMLTV)","Définir / modifier le code parental","Effacer l’historique et les reprises","Configurer la source MTV","MTv AutoPilot • Automatisation","MTv Smart Repair • Diagnostic"};new AlertDialog.Builder(this).setTitle("GLOBAL TV • Paramètres").setItems(options,(d,w)->{if(w==0)showProfileDialog();else if(w==5)showPinDialog();else runAdultSettingsAction(()->{if(w==1)showM3uDialog();else if(w==2)showPlaylistManager();else if(w==3)showXtreamDialog();else if(w==4)showEpgDialog();else if(w==6)showClearHistoryDialog();else if(w==7)showMtvPlaylistDialog();else if(w==8)showAutoPilotDialog();else if(w==9)showSmartRepairDialog();});}).show();}
     private String buildSmartRepairExport(){
-        return "MTv Smart Repair • Rapport de diagnostic\\n\\n"
-            +PlaybackDiagnostics.buildReport(this)+"\\n\\n"+AutoPilotAdvisor.buildReport(this)
-            +"\\n\\nRapport généré localement. Les URL complètes et identifiants des flux ne sont pas inclus.";
+        return "MTv Smart Repair • Rapport de diagnostic\n\n"
+            +PlaybackDiagnostics.buildReport(this)+"\n\n"+AutoPilotAdvisor.buildReport(this)
+            +"\n\nRapport généré localement. Les URL complètes et identifiants des flux ne sont pas inclus.";
     }
     private void copySmartRepairReport(String value){
         try{
