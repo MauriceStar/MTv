@@ -35,7 +35,7 @@ public final class PlaybackDiagnostics {
         ArrayList<String> events = new ArrayList<>();
         String previous = prefs.getString(EVENTS, "");
         if (previous != null && !previous.isEmpty()) {
-            for (String line : previous.split("\\n")) {
+            for (String line : previous.split("\n")) {
                 if (!line.trim().isEmpty()) events.add(line);
             }
         }
@@ -83,15 +83,15 @@ public final class PlaybackDiagnostics {
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         long lastAt = prefs.getLong("smart_repair_last_at", 0L);
         if (lastAt == 0L) {
-            StringBuilder emptyReport = new StringBuilder("Aucun incident de lecture enregistré pour le moment.\\n\\n")
+            StringBuilder emptyReport = new StringBuilder("Aucun incident de lecture enregistré pour le moment.\n\n")
                 .append("Smart Repair observe les erreurs sans modifier les playlists, favoris, profils, historiques ou reprises.")
-                .append("\\n\\nFermetures anormales détectées : ").append(prefs.getInt("crash_guard_total", 0))
-                .append(" • relances après incident : ").append(prefs.getInt("crash_guard_recoveries", 0)).append('\\n')
+                .append("\n\nFermetures anormales détectées : ").append(prefs.getInt("crash_guard_total", 0))
+                .append(" • relances après incident : ").append(prefs.getInt("crash_guard_recoveries", 0)).append('\n')
                 .append("Dernière exception : ").append(prefs.getString("crash_guard_last_type", "Aucune connue"))
-                .append(" • thread : ").append(prefs.getString("crash_guard_last_thread", "inconnu")).append('\\n')
-                .append("Dernier point signalé : ").append(prefs.getString("crash_guard_last_frame", "Non disponible")).append('\\n')
+                .append(" • thread : ").append(prefs.getString("crash_guard_last_thread", "inconnu")).append('\n')
+                .append("Dernier point signalé : ").append(prefs.getString("crash_guard_last_frame", "Non disponible")).append('\n')
                 .append("Récupération en attente : ").append(prefs.getBoolean("crash_guard_pending", false) ? "oui" : "non")
-                .append(" • mode prudent : ").append(prefs.getBoolean("crash_guard_safe_mode", false) ? "actif" : "inactif").append('\\n')
+                .append(" • mode prudent : ").append(prefs.getBoolean("crash_guard_safe_mode", false) ? "actif" : "inactif").append('\n')
                 .append("Note : un arrêt forcé par Android ou une pression mémoire système peut ne pas déclencher l’exception Java.");
             return emptyReport.toString();
         }
@@ -139,7 +139,7 @@ public final class PlaybackDiagnostics {
 
     private static String clean(String value, int max) {
         if (value == null) return "";
-        String safe = value.replaceAll("[\\r\\n\\t]", " ").trim();
+        String safe = value.replaceAll("[\\r\n\\t]", " ").trim();
         return safe.length() > max ? safe.substring(0, max) : safe;
     }
 }
