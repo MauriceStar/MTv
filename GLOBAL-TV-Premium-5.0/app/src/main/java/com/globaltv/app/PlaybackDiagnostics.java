@@ -82,9 +82,19 @@ public final class PlaybackDiagnostics {
         SharedPreferences prefs = context.getApplicationContext()
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         long lastAt = prefs.getLong("smart_repair_last_at", 0L);
-        if (lastAt == 0L) return "Aucun incident de lecture enregistré pour le moment.\n\n"
-            + "Smart Repair observe les erreurs sans modifier les playlists, favoris, profils, "
-            + "historiques ou reprises.";
+        if (lastAt == 0L) {
+            StringBuilder emptyReport = new StringBuilder("Aucun incident de lecture enregistré pour le moment.\\n\\n")
+                .append("Smart Repair observe les erreurs sans modifier les playlists, favoris, profils, historiques ou reprises.")
+                .append("\\n\\nFermetures anormales détectées : ").append(prefs.getInt("crash_guard_total", 0))
+                .append(" • relances après incident : ").append(prefs.getInt("crash_guard_recoveries", 0)).append('\\n')
+                .append("Dernière exception : ").append(prefs.getString("crash_guard_last_type", "Aucune connue"))
+                .append(" • thread : ").append(prefs.getString("crash_guard_last_thread", "inconnu")).append('\\n')
+                .append("Dernier point signalé : ").append(prefs.getString("crash_guard_last_frame", "Non disponible")).append('\\n')
+                .append("Récupération en attente : ").append(prefs.getBoolean("crash_guard_pending", false) ? "oui" : "non")
+                .append(" • mode prudent : ").append(prefs.getBoolean("crash_guard_safe_mode", false) ? "actif" : "inactif").append('\\n')
+                .append("Note : un arrêt forcé par Android ou une pression mémoire système peut ne pas déclencher l’exception Java.");
+            return emptyReport.toString();
+        }
         String when = new SimpleDateFormat("dd/MM/yyyy HH:mm:ss", Locale.getDefault())
             .format(new Date(lastAt));
         StringBuilder report = new StringBuilder();
