@@ -2088,7 +2088,7 @@ private boolean matchesAny(String value,String... terms){
         }
         final int sourceCount=all.size();
         final String resultCacheKey=universalSearch||sectionSnapshot.equals("FAVORIS")
-            ?null:targetRenderKey+"|"+System.identityHashCode(sourceSnapshot)+"|"+recentSnapshot.hashCode()+"|"+renderOptionsKey;
+            ?null:targetRenderKey+"|"+System.identityHashCode(sourceSnapshot)+"|"+recentSnapshot.hashCode()+"|"+renderOptionsKey+"|db:"+localDatabaseLoaded;
         List<MediaEntry> cachedResult=resultCacheKey==null?null:getCachedCatalogResult(resultCacheKey);
         if(cachedResult!=null){
             final List<MediaEntry> cached=cachedResult;
