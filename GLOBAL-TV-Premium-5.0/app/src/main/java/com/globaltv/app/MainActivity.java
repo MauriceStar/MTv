@@ -742,7 +742,14 @@ private String[] progressiveSearchTokens=new String[0];
     private void executeIo(Runnable task){executeIo(task,0);}
      private void executeIo(Runnable task,int retry){
          if(destroyed||task==null||io.isShutdown())return;
-         try{io.execute(task);}catch(RejectedExecutionException ex){
+         final long queuedAt=SystemClock.elapsedRealtime();
+         try{io.execute(()->{
+             long startedAt=SystemClock.elapsedRealtime();
+             PerformanceDiagnostics.record(this,"Attente file IO",startedAt-queuedAt,io.getQueue().size());
+             try{task.run();}
+             finally{PerformanceDiagnostics.record(this,"Traitement arrière-plan",SystemClock.elapsedRealtime()-startedAt,io.getQueue().size());}
+         });}catch(RejectedExecutionException ex){
+             PerformanceDiagnostics.record(this,"Saturation file IO",0L,io.getQueue().size()+1);
              if(!destroyed&&!io.isShutdown()&&retry<3){
                  long delay=250L*(retry+1);
                  android.util.Log.w("MTv-IO","Background queue saturated; retry "+(retry+1)+"/3 in "+delay+" ms");
@@ -754,8 +761,10 @@ private String[] progressiveSearchTokens=new String[0];
         if(task==null||destroyed)return;
         mainHandler.post(()->{
             if(destroyed||isFinishing())return;
+            long uiStartedAt=SystemClock.elapsedRealtime();
             try{task.run();}
             catch(Exception uiError){android.util.Log.e("MTv-UI","UI task failed",uiError);}
+            finally{PerformanceDiagnostics.record(this,"Bloc UI principal",SystemClock.elapsedRealtime()-uiStartedAt,io.getQueue().size());}
         });
     }
     private void resetVideoFreezeWatchState(){videoFreezeLastRenderedFrames=-1;videoFreezeLastPositionMs=-1L;videoFreezeNoFrameSinceMs=0L;videoFreezeRecoveryUsed=false;videoFreezeFailureReported=false;}
@@ -2100,6 +2109,7 @@ private boolean matchesAny(String value,String... terms){
             else if(chips!=null&&chips.getChildCount()>0)search.setNextFocusDownId(chips.getChildAt(0).getId());
         }
         executeIo(()->{
+            final long categoryWorkStartedAt=SystemClock.elapsedRealtime();
             boolean warmLocalDatabase=!universalSearch&&!sectionSnapshot.equals("MTV")&&!sectionSnapshot.equals("HISTORIQUE")&&!sectionSnapshot.equals("FAVORIS")&&!localDatabaseLoaded;
             List<MediaEntry> localSectionSnapshot=universalSearch||sectionSnapshot.equals("MTV")||sectionSnapshot.equals("HISTORIQUE")||sectionSnapshot.equals("FAVORIS")||!localDatabaseLoaded
                 ?Collections.emptyList():localDatabaseSnapshot;
@@ -2157,6 +2167,7 @@ private boolean matchesAny(String value,String... terms){
                 visible=frenchRecent;
             }
             if(request!=catalogRequestId||destroyed)return;
+            PerformanceDiagnostics.record(this,"Calcul rubrique "+sectionSnapshot,SystemClock.elapsedRealtime()-categoryWorkStartedAt,io.getQueue().size());
             final ArrayList<MediaEntry> result=visible;
             if(resultCacheKey!=null)cacheCatalogResult(resultCacheKey,result);
             postUi(()->{
@@ -3052,7 +3063,7 @@ private boolean matchesAny(String value,String... terms){
     private void showSettings(){String[] options={"Changer de profil (Adulte / Enfant)","Ajouter une playlist M3U","Gérer les playlists M3U","Connexion Xtream Codes","Configurer le guide TV (XMLTV)","Définir / modifier le code parental","Effacer l’historique et les reprises","Configurer la source MTV","MTv AutoPilot • Automatisation","MTv Smart Repair • Diagnostic"};new AlertDialog.Builder(this).setTitle("GLOBAL TV • Paramètres").setItems(options,(d,w)->{if(w==0)showProfileDialog();else if(w==5)showPinDialog();else runAdultSettingsAction(()->{if(w==1)showM3uDialog();else if(w==2)showPlaylistManager();else if(w==3)showXtreamDialog();else if(w==4)showEpgDialog();else if(w==6)showClearHistoryDialog();else if(w==7)showMtvPlaylistDialog();else if(w==8)showAutoPilotDialog();else if(w==9)showSmartRepairDialog();});}).show();}
     private String buildSmartRepairExport(){
         return "MTv Smart Repair • Rapport de diagnostic\n\n"
-            +PlaybackDiagnostics.buildReport(this)+"\n\n"+AutoPilotAdvisor.buildReport(this)
+            +PlaybackDiagnostics.buildReport(this)+"\n\n"+PerformanceDiagnostics.buildReport(this)+"\n\n"+AutoPilotAdvisor.buildReport(this)
             +"\n\nRapport généré localement. Les URL complètes et identifiants des flux ne sont pas inclus.";
     }
     private void copySmartRepairReport(String value){
@@ -3083,7 +3094,7 @@ private boolean matchesAny(String value,String... terms){
         }
     }
     private void showSmartRepairDialog(){
-        String report=PlaybackDiagnostics.buildReport(this)+"\\n\\n"+AutoPilotAdvisor.buildReport(this);
+        String report=PlaybackDiagnostics.buildReport(this)+"\\n\\n"+PerformanceDiagnostics.buildReport(this)+"\\n\\n"+AutoPilotAdvisor.buildReport(this);
         final String exportReport=buildSmartRepairExport();
         new AlertDialog.Builder(this).setTitle("MTv Smart Repair • Diagnostic")
             .setMessage(report)
@@ -3471,6 +3482,7 @@ private boolean matchesAny(String value,String... terms){
     @Override public void onTrimMemory(int level){
         super.onTrimMemory(level);
         lastMemoryTrimLevel=level;
+        if(level>=ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW)PerformanceDiagnostics.recordMemoryPressure(this,level);
         if(level>=ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW)memoryConstrainedCached=true;
         else if(level<ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW)memoryConstrainedCached=false;
         memoryInfoLastCheckAt=SystemClock.elapsedRealtime();
