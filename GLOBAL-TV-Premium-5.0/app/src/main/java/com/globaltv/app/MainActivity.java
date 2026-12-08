@@ -78,6 +78,7 @@ private String[] progressiveSearchTokens=new String[0];
 
     // Index léger des champs statiques : évite de normaliser les mêmes noms à chaque recherche.
     private final Map<String,String> normalizedSearchIndex=new ConcurrentHashMap<>();
+    private final Map<String,String> normalizedSectionTextCache=new ConcurrentHashMap<>();
     // Les vignettes de la page d’accueil sont calculées une seule fois par catalogue.
     private ArrayList<MediaEntry> homeFeaturedCache=null;
 
@@ -922,7 +923,7 @@ private String[] progressiveSearchTokens=new String[0];
             if(request!=databaseSearchRequestId||!key.equals(databaseSearchQuery))return;
             databaseSearchResults.clear();
             databaseSearchResults.addAll(results);
-            normalizedSearchIndex.clear();
+            normalizedSearchIndex.clear();normalizedSectionTextCache.clear();
             requestProgressiveM3uSearch(key,tokens,request);
             renderList();
         });
@@ -1033,7 +1034,7 @@ private void requestProgressiveM3uSearch(String query,String[] tokens,int databa
    progressiveSearchCacheQuery=query;progressiveSearchCacheAt=SystemClock.elapsedRealtime();
    progressiveSearchResults.clear();progressiveSearchResults.addAll(results);
    mergeProgressiveSearchResults(results);
-   normalizedSearchIndex.clear();renderList();
+   normalizedSearchIndex.clear();normalizedSectionTextCache.clear();renderList();
   });
  });
 }
@@ -1163,7 +1164,7 @@ private void requestProgressiveM3uSearch(String query,String[] tokens,int databa
                 if(destroyed||scanGeneration!=progressiveCategoryScanGeneration)return;HashSet<String> currentUrls=new HashSet<>();
                 for(MediaEntry entry:all)if(entry!=null&&entry.url!=null)currentUrls.add(entry.url);
                 int added=0;for(MediaEntry entry:additions){if(all.size()>=MAX_CATALOG_ITEMS)break;if(entry!=null&&entry.url!=null&&currentUrls.add(entry.url)){all.add(entry);added++;}}
-                if(added>0){publishCatalogSnapshot();homeFeaturedCache=null;normalizedSearchIndex.clear();if(targetSection.equals(section)&&(search==null||search.getText().toString().trim().isEmpty()))renderList();}
+                if(added>0){publishCatalogSnapshot();homeFeaturedCache=null;normalizedSearchIndex.clear();normalizedSectionTextCache.clear();if(targetSection.equals(section)&&(search==null||search.getText().toString().trim().isEmpty()))renderList();}
             });
         });}catch(RejectedExecutionException rejected){progressiveCategoryScanInFlight=false;android.util.Log.w("MTv-Catalog","Category scan deferred: background queue is full",rejected);}
     }
@@ -1214,7 +1215,7 @@ private void loadCachedCatalogThenRefresh(){
   postUi(()->{
    if(destroyed)return;
    if(!snapshot.isEmpty()){
-    all.clear();all.addAll(snapshot);publishCatalogSnapshot();homeFeaturedCache=null;normalizedSearchIndex.clear();
+    all.clear();all.addAll(snapshot);publishCatalogSnapshot();homeFeaturedCache=null;normalizedSearchIndex.clear();normalizedSectionTextCache.clear();
     sourceMode="M3U";sourceLabel.setText("CATALOGUE LOCAL");
     status.setText(snapshot.size()+" chaînes disponibles • actualisation en arrière-plan");
     renderList();
@@ -1389,7 +1390,7 @@ private void loadAllPlaylists(boolean force){
   if(!sourceResults.isEmpty()){summary.append(" • ");int shown=Math.min(4,sourceResults.size());for(int i=0;i<shown;i++){if(i>0)summary.append(" | ");summary.append(sourceResults.get(i));}if(sourceResults.size()>shown)summary.append(" | +").append(sourceResults.size()-shown).append(" autre(s)");}
   final String firstError=errors.isEmpty()?null:errors.get(0);final String finalSummary=summary.toString();errors.clear();sourceResults.clear();
   if(catalogPersisted&&loaded>0)prefs.edit().putLong("catalog_last_refresh",System.currentTimeMillis()).putInt("progressive_category_catalog_version",1).apply();
-  postUi(()->{if(request!=m3uLoadRequestId)return;m3uCatalogLoading=false;homeFeaturedCache=null;normalizedSearchIndex.clear();all.clear();all.addAll(merged);publishCatalogSnapshot();merged.clear();sourceMode="M3U";sourceLabel.setText("SOURCES : "+urls.size()+" M3U");
+  postUi(()->{if(request!=m3uLoadRequestId)return;m3uCatalogLoading=false;homeFeaturedCache=null;normalizedSearchIndex.clear();normalizedSectionTextCache.clear();all.clear();all.addAll(merged);publishCatalogSnapshot();merged.clear();sourceMode="M3U";sourceLabel.setText("SOURCES : "+urls.size()+" M3U");
    if(loaded==0){String problem=firstError==null?"Aucune chaîne reçue. Vérifie tes sources.":"Erreur M3U : "+firstError;status.setText(problem+" • "+finalSummary);renderList();onStartupPlaylistLoadFinished(false,"AUCUNE PLAYLIST DISPONIBLE • VÉRIFIE TES SOURCES");return;}
    status.setText(finalSummary);renderList();onStartupPlaylistLoadFinished(true,loaded+" CHAÎNES CHARGÉES • PRÊT À REGARDER");
   });
@@ -1422,7 +1423,7 @@ private void loadAllPlaylists(boolean force){
   }catch(Exception e){err=e.getMessage();}
   final String error=err;final ArrayList<String> failures=endpointErrors;if(error==null)persistCatalogToDatabase(parsed,"XTREAM",request);if(request!=catalogRequestId||destroyed)return;
   postUi(()->{if(request!=catalogRequestId)return;if(error!=null){status.setText("Connexion Xtream impossible : "+error);return;}
-   homeFeaturedCache=null;normalizedSearchIndex.clear();all.clear();all.addAll(parsed);publishCatalogSnapshot();sourceMode="XTREAM";sourceLabel.setText("SOURCE : XTREAM");
+   homeFeaturedCache=null;normalizedSearchIndex.clear();normalizedSectionTextCache.clear();all.clear();all.addAll(parsed);publishCatalogSnapshot();sourceMode="XTREAM";sourceLabel.setText("SOURCE : XTREAM");
    StringBuilder summary=new StringBuilder().append(parsed.size()).append(" éléments • Xtream");if(!endpointReports.isEmpty())summary.append(" • ").append(android.text.TextUtils.join(" | ",endpointReports));if(!failures.isEmpty())summary.append(" • Alertes : ").append(android.text.TextUtils.join(", ",failures));status.setText(summary.toString());renderList();
   });
  });
@@ -1464,9 +1465,20 @@ private void loadAllPlaylists(boolean force){
         if(targetSection.equals("SCIENCE & TECHNOLOGIE"))return matchesAny(categoryText,"science","technology","technologie","tech","innovation","engineering","informatique","space","astronomy");
         if(targetSection.equals("NOVELAS"))return matchesAny(categoryText,"novela","novelas","telenovela","telenovelas","tele novela","tele-novela","soap","soap opera","soap operas","drama series","latin drama","latino drama","series latina","series latinas","novela tv","novela mexicana","novelas mexicanas","novela colombiana","novelas colombianas","novela brasileña","novelas brasileñas","novela turca","novelas turcas","turkish drama","turkish series","serie turca","series turcas","drama turco","dramas turcos","dizi","diziler","dorama","doramas","k-drama","kdrama","korean drama","korean series","drama coreano","dramas coreanos","televisa","univision","las estrellas","caracol novelas","azteca novelas","mexican drama","spanish drama","drama latino","melodrama");
         return true;}
+    private String normalizedSectionText(String group,String name){
+        String raw=(group==null?"":group)+" "+(name==null?"":name);
+        String cached=normalizedSectionTextCache.get(raw);
+        if(cached!=null)return cached;
+        String normalized=raw.toLowerCase(Locale.ROOT);
+        if(!isMemoryConstrained()){
+            normalizedSectionTextCache.put(raw,normalized);
+            if(normalizedSectionTextCache.size()>MAX_NORMALIZED_SEARCH_CACHE){java.util.Iterator<String> keys=normalizedSectionTextCache.keySet().iterator();int removed=0;while(keys.hasNext()&&removed<500){keys.next();keys.remove();removed++;}}
+        }
+        return normalized;
+    }
     private boolean filterMatches(String filter,String group,String name){
         if(filter==null||filter.equals("Tout"))return true;
-        String value=((group==null?"":group)+" "+(name==null?"":name)).toLowerCase(Locale.ROOT);
+        String value=normalizedSectionText(group,name);
         String f=filter.toLowerCase(Locale.ROOT);
         String[][] aliases={
             {"afrique","africa","african","west africa","east africa","north africa","south africa","central africa","togo","benin","bénin","côte d’ivoire","cote d’ivoire","ivory coast","ghana","nigeria","senegal","sénégal","cameroon","cameroun","congo","rdc","dr congo","morocco","maroc","algeria","algérie","tunisia","tunisie","egypt","égypte","kenya","ouganda","uganda","tanzanie","tanzania","éthiopie","ethiopia","rwanda","zambie","zambia"},
@@ -2022,7 +2034,7 @@ private boolean matchesAny(String value,String... terms){
         try{
             catalogResultCache.clear();
             catalogResultCacheItems=0;
-            normalizedSearchIndex.clear();
+            normalizedSearchIndex.clear();normalizedSectionTextCache.clear();
             homeFeaturedCache=null;
             if(!progressiveSearchInFlight){
                 progressiveSearchResults.clear();
@@ -2038,7 +2050,7 @@ private boolean matchesAny(String value,String... terms){
     private void cacheNormalizedSearchValue(String identity,String value){
         if(identity==null||identity.isEmpty()||value==null)return;
         if(isMemoryConstrained()){
-            normalizedSearchIndex.clear();
+            normalizedSearchIndex.clear();normalizedSectionTextCache.clear();
             return;
         }
         normalizedSearchIndex.put(identity,value);
