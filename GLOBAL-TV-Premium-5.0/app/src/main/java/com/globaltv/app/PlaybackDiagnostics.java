@@ -109,6 +109,14 @@ public final class PlaybackDiagnostics {
         report.append("Dernier décodeur vidéo : ").append(prefs.getString("smart_repair_last_video_decoder", "Non détecté")).append(" (").append(prefs.getString("smart_repair_last_decoder_kind", "type inconnu")).append(") • initialisation ")
             .append(prefs.getLong("smart_repair_last_decoder_init_ms", 0L)).append(" ms").append('\n');
         report.append("Format vidéo observé : ").append(prefs.getString("smart_repair_last_video_format", "Non détecté")).append('\n');
+        long networkAt=prefs.getLong("smart_repair_last_network_load_at",0L);
+        if(networkAt>0L){
+            report.append("Dernier chargement réseau : ").append(prefs.getString("smart_repair_last_network_result","inconnu"))
+                .append(" • hôte : ").append(prefs.getString("smart_repair_last_network_host","inconnu"))
+                .append(" • durée : ").append(prefs.getLong("smart_repair_last_network_load_ms",0L)).append(" ms")
+                .append(" • données : ").append(prefs.getLong("smart_repair_last_network_bytes",0L)).append(" octets")
+                .append(" • type Media3 : ").append(prefs.getInt("smart_repair_last_network_data_type",0)).append('\n');
+        }
         long codecErrorAt = prefs.getLong("smart_repair_last_codec_error_at", 0L);
         if (codecErrorAt > 0L) {
             report.append("Dernière erreur codec : ").append(new SimpleDateFormat("dd/MM/yyyy HH:mm:ss", Locale.getDefault()).format(new Date(codecErrorAt)))
