@@ -653,6 +653,7 @@ private String[] progressiveSearchTokens=new String[0];
  if(catalogScroll!=null)catalogScroll.scrollTo(0,0);
  if(isWebSection(target)){showSiteWebView(webUrlFor(target));return;}
         hideMtvWebView();
+ if(chipScroll!=null)chipScroll.setVisibility("ACCUEIL".equals(target)?View.GONE:View.VISIBLE);
  renderList();
  if(target.equals("PARAMÈTRES"))showSettings();else{TextView selectedNav=navViews.get(target);if(selectedNav!=null)selectedNav.requestFocus();}
 }
@@ -1765,15 +1766,15 @@ private boolean matchesAny(String value,String... terms){
         mainHandler.postDelayed(()->clockTick(date),60000L);
     }
     private void renderHome(){
-        showLinearCatalog();list.removeAllViews();homeRailFocusCards.clear();
+        showLinearCatalog();if(list==null)return;list.removeAllViews();homeRailFocusCards.clear();
+        if(chipScroll!=null)chipScroll.setVisibility(View.GONE);
         LinearLayout hero=row();hero.setGravity(Gravity.CENTER_VERTICAL);GradientDrawable heroBg=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{PANEL,CARD,BG});heroBg.setCornerRadius(dp(18));hero.setBackground(heroBg);hero.setPadding(dp(18),dp(12),dp(15),dp(12));
         LinearLayout.LayoutParams heroParams=new LinearLayout.LayoutParams(-1,dp(appearanceHeroHeight(138)));heroParams.bottomMargin=dp(10);list.addView(hero,heroParams);
         LinearLayout copy=column();copy.setGravity(Gravity.CENTER_VERTICAL);hero.addView(copy,new LinearLayout.LayoutParams(0,-1,1f));
         TextView welcome=text("Bienvenue sur MTv",17,Color.WHITE,true);welcome.setMaxLines(1);copy.addView(welcome,new LinearLayout.LayoutParams(-1,dp(27)));
         TextView welcomeHint=text("Vos chaînes et vos découvertes, réunies au même endroit.",10,0xFFB8C6D8,false);welcomeHint.setMaxLines(2);copy.addView(welcomeHint,new LinearLayout.LayoutParams(-1,dp(30)));
         TextView live=text("▶  REGARDER LE DIRECT",10,0xFF1B1008,true);live.setId(View.generateViewId());live.setGravity(Gravity.CENTER);live.setBackground(bg(ACCENT,10));live.setTextColor(Color.BLACK);live.setFocusable(true);live.setClickable(true);LinearLayout.LayoutParams liveParams=new LinearLayout.LayoutParams(dp(174),dp(36));liveParams.topMargin=dp(5);copy.addView(live,liveParams);live.setOnFocusChangeListener((v,f)->stylePlayerButton((TextView)v,f));live.setOnClickListener(v->navigateTo("TV EN DIRECT"));
-        LinearLayout signalPanel=column();signalPanel.setGravity(Gravity.CENTER);hero.addView(signalPanel,new LinearLayout.LayoutParams(dp(116),-1));
-        addSignalMeter(signalPanel,ACCENT);
+        LinearLayout signalPanel=column();signalPanel.setGravity(Gravity.CENTER);hero.addView(signalPanel,new LinearLayout.LayoutParams(dp(116),-1));addSignalMeter(signalPanel,ACCENT);
         addHomeDateWeather();
         if(search!=null)search.setNextFocusDownId(live.getId());
         TextView categoryHeading=text("✨",18,CYAN,true);categoryHeading.setId(View.generateViewId());categoryHeading.setFocusable(false);categoryHeading.setLetterSpacing(0.1f);list.addView(categoryHeading,new LinearLayout.LayoutParams(-1,dp(34)));
@@ -1784,7 +1785,6 @@ private boolean matchesAny(String value,String... terms){
         homeRailFocusCards.clear();homeRailFocusCards.addAll(homeCategoryTiles);
         ArrayList<MediaEntry> history=getHomeHistoryEntries(8);addHomeRail("REPRENDRE LA LECTURE",history,ACCENT);
         ArrayList<MediaEntry> favs=getHomeFavoriteEntries(8);addHomeRail("MES FAVORIS",favs,CYAN);
-        if(!history.isEmpty())addHomeRail("VOS DERNIÈRES CHAÎNES",history,FOCUS_GOLD);
         addHomeWorldRegions(ACCENT);
     }
 
