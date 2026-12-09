@@ -396,6 +396,8 @@ private String[] progressiveSearchTokens=new String[0];
         else if(memoryClass<=256) maxRenderItems=80;
         else if(memoryClass<=384) maxRenderItems=120;
         else maxRenderItems=180;
+        // Les TV Box ont souvent un CPU/IO plus lent que les téléphones malgré une RAM élevée : limiter le premier rendu, pas le catalogue complet.
+        if(isTelevisionDevice())maxRenderItems=Math.min(maxRenderItems,64);
     }
     private int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+.5f);}
     private GradientDrawable bg(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
