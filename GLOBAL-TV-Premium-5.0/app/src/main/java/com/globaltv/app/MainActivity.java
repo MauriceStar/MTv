@@ -53,7 +53,8 @@ public class MainActivity extends AppCompatActivity {
         "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8",
         "https://raw.githubusercontent.com/reklamalinir/M3U-1/master/m3u%20playlists/3-%20Africa%20African%20Iptv%20Channels.m3u"
     };
-    private static final int BG=0xFF080706, PANEL=0xFF17130F, CARD=0xFF241C15, MUTED=0xFFB5A18B, ACCENT=0xFFB98532, CYAN=0xFFE3B45B, FOCUS_GOLD=0xFFFFC84A, FOCUS_RED=0xFFFF5A36;
+    private static final String APP_DEFAULT_THEME="obsidian";
+    private int BG=0xFF080706, PANEL=0xFF17130F, CARD=0xFF241C15, MUTED=0xFFB5A18B, ACCENT=0xFFB98532, CYAN=0xFFE3B45B, FOCUS_GOLD=0xFFFFC84A, FOCUS_RED=0xFFFF5A36;
     // Pool borne pour eviter une file de taches sans limite sur les box peu puissantes.
     private final ThreadPoolExecutor io=new ThreadPoolExecutor(2,2,30L,TimeUnit.SECONDS,
         new ArrayBlockingQueue<Runnable>(12),
@@ -348,10 +349,10 @@ private String[] progressiveSearchTokens=new String[0];
         final long bytesRead;
         M3uAppendResult(int count,boolean truncated,long linesRead,long bytesRead){this.count=count;this.truncated=truncated;this.linesRead=linesRead;this.bytesRead=bytesRead;}
     }
-    @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getPreferences(0);installCrashBreadcrumbHandler();Set<String> savedIncompleteSources=prefs.getStringSet("incomplete_m3u_sources",new LinkedHashSet<>());if(savedIncompleteSources!=null)incompleteM3uSources.addAll(savedIncompleteSources);AutoPilotScheduler.sync(this);
+    @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);prefs=getPreferences(0);applySavedAppearanceTheme();getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);installCrashBreadcrumbHandler();Set<String> savedIncompleteSources=prefs.getStringSet("incomplete_m3u_sources",new LinkedHashSet<>());if(savedIncompleteSources!=null)incompleteM3uSources.addAll(savedIncompleteSources);AutoPilotScheduler.sync(this);
         activeProfile=prefs.getString("active_profile",PROFILE_ADULT);
         configureMemoryBudget();
-        applyCrashSafeMode();
+        applyCrashSafeMode();recordDevicePlaybackSnapshot();
         loadProfileFavoriteData();Set<String> priorPlayable=prefs.getStringSet("recently_playable",new LinkedHashSet<>());if(priorPlayable!=null)recentlyPlayable.addAll(priorPlayable);while(recentlyPlayable.size()>250)recentlyPlayable.remove(recentlyPlayable.iterator().next());Set<String> savedPlaylistSources=prefs.getStringSet("m3u_sources",new LinkedHashSet<>());
         playlistSources.add(DEFAULT_PLAYLIST);
         playlistSources.addAll(Arrays.asList(BUILT_IN_PLAYLISTS));
@@ -1764,7 +1765,7 @@ private boolean matchesAny(String value,String... terms){
     private void renderHome(){
         showLinearCatalog();list.removeAllViews();homeRailFocusCards.clear();
         LinearLayout hero=row();hero.setGravity(Gravity.CENTER_VERTICAL);GradientDrawable heroBg=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{0xFF101722,0xFF17243A,0xFF111923});heroBg.setCornerRadius(dp(18));hero.setBackground(heroBg);hero.setPadding(dp(18),dp(12),dp(15),dp(12));
-        LinearLayout.LayoutParams heroParams=new LinearLayout.LayoutParams(-1,dp(138));heroParams.bottomMargin=dp(10);list.addView(hero,heroParams);
+        LinearLayout.LayoutParams heroParams=new LinearLayout.LayoutParams(-1,dp(appearanceHeroHeight(138)));heroParams.bottomMargin=dp(10);list.addView(hero,heroParams);
         LinearLayout copy=column();copy.setGravity(Gravity.CENTER_VERTICAL);hero.addView(copy,new LinearLayout.LayoutParams(0,-1,1f));
         TextView welcome=text("Bienvenue sur MTv",17,Color.WHITE,true);welcome.setMaxLines(1);copy.addView(welcome,new LinearLayout.LayoutParams(-1,dp(27)));
         TextView welcomeHint=text("Vos chaînes et vos découvertes, réunies au même endroit.",10,0xFFB8C6D8,false);welcomeHint.setMaxLines(2);copy.addView(welcomeHint,new LinearLayout.LayoutParams(-1,dp(30)));
@@ -1774,9 +1775,9 @@ private boolean matchesAny(String value,String... terms){
         addHomeDateWeather();
         if(search!=null)search.setNextFocusDownId(live.getId());
         TextView categoryHeading=text("✨",18,CYAN,true);categoryHeading.setId(View.generateViewId());categoryHeading.setFocusable(false);categoryHeading.setLetterSpacing(0.1f);list.addView(categoryHeading,new LinearLayout.LayoutParams(-1,dp(34)));
-        HorizontalScrollView categoryScroll=new HorizontalScrollView(this);categoryScroll.setHorizontalScrollBarEnabled(false);categoryScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);LinearLayout categoryRow=row();categoryScroll.addView(categoryRow);list.addView(categoryScroll,new LinearLayout.LayoutParams(-1,dp(92)));
+        HorizontalScrollView categoryScroll=new HorizontalScrollView(this);categoryScroll.setHorizontalScrollBarEnabled(false);categoryScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);LinearLayout categoryRow=row();categoryScroll.addView(categoryRow);list.addView(categoryScroll,new LinearLayout.LayoutParams(-1,dp(appearanceSectionHeight(92))));
         String[][] quick=homeQuickCategories();int[] warm={0xFF68421B,0xFF78331E,0xFF925B20,0xFF4A2A18};View previous=null;int index=0;ArrayList<View> homeCategoryTiles=new ArrayList<>();
-        for(String[] item:quick){if(!getHomeCategories().contains(item[2]))continue;LinearLayout tile=column();tile.setId(View.generateViewId());tile.setGravity(Gravity.CENTER);tile.setPadding(dp(6),dp(5),dp(6),dp(4));GradientDrawable tileBg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{warm[index%warm.length],PANEL});tileBg.setCornerRadius(dp(11));tile.setBackground(tileBg);tile.setFocusable(true);tile.setClickable(true);if(previous==null){tile.setNextFocusUpId(live.getId());}else{previous.setNextFocusRightId(tile.getId());tile.setNextFocusLeftId(previous.getId());}LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(dp(105),dp(78));tp.rightMargin=dp(8);categoryRow.addView(tile,tp);TextView glyph=text(item[0],23,0xFF72B0FF,true);glyph.setGravity(Gravity.CENTER);tile.addView(glyph,new LinearLayout.LayoutParams(-1,dp(40)));TextView label=text(item[1],9,Color.WHITE,true);label.setGravity(Gravity.CENTER);label.setMaxLines(2);tile.addView(label,new LinearLayout.LayoutParams(-1,dp(28)));tile.setOnFocusChangeListener((v,focused)->{if(focused){GradientDrawable d=bg(0xFFFFB24A,11);d.setStroke(dp(2),0xFF56A0FF);v.setBackground(d);}else v.setBackground(tileBg);});tile.setOnClickListener(v->navigateTo(item[2]));homeCategoryTiles.add(tile);previous=tile;index++;}
+        for(String[] item:quick){if(!getHomeCategories().contains(item[2]))continue;LinearLayout tile=column();tile.setId(View.generateViewId());tile.setGravity(Gravity.CENTER);tile.setPadding(dp(6),dp(5),dp(6),dp(4));GradientDrawable tileBg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{warm[index%warm.length],PANEL});tileBg.setCornerRadius(dp(11));tile.setBackground(tileBg);tile.setFocusable(true);tile.setClickable(true);if(previous==null){tile.setNextFocusUpId(live.getId());}else{previous.setNextFocusRightId(tile.getId());tile.setNextFocusLeftId(previous.getId());}LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(dp(105),dp(appearanceTileHeight(78)));tp.rightMargin=dp(8);categoryRow.addView(tile,tp);TextView glyph=text(item[0],23,0xFF72B0FF,true);glyph.setGravity(Gravity.CENTER);tile.addView(glyph,new LinearLayout.LayoutParams(-1,dp(40)));TextView label=text(item[1],9,Color.WHITE,true);label.setGravity(Gravity.CENTER);label.setMaxLines(2);tile.addView(label,new LinearLayout.LayoutParams(-1,dp(28)));tile.setOnFocusChangeListener((v,focused)->{if(focused){GradientDrawable d=bg(0xFFFFB24A,11);d.setStroke(dp(2),0xFF56A0FF);v.setBackground(d);}else v.setBackground(tileBg);});tile.setOnClickListener(v->navigateTo(item[2]));homeCategoryTiles.add(tile);previous=tile;index++;}
         if(!homeCategoryTiles.isEmpty())live.setNextFocusDownId(homeCategoryTiles.get(0).getId());
         homeRailFocusCards.clear();homeRailFocusCards.addAll(homeCategoryTiles);
         ArrayList<MediaEntry> history=getHomeHistoryEntries(8);addHomeRail("REPRENDRE LA LECTURE",history,0xFFFFB24A);
@@ -3092,7 +3093,61 @@ private boolean matchesAny(String value,String... terms){
                 ed.apply();renderList();
             }).show();
     }
-    private void showSettings(){String[] options={"Changer de profil (Adulte / Enfant)","Ajouter une playlist M3U","Gérer les playlists M3U","Connexion Xtream Codes","Configurer le guide TV (XMLTV)","Définir / modifier le code parental","Effacer l’historique et les reprises","Configurer la source MTV","MTv AutoPilot • Automatisation","MTv Smart Repair • Diagnostic"};new AlertDialog.Builder(this).setTitle("GLOBAL TV • Paramètres").setItems(options,(d,w)->{if(w==0)showProfileDialog();else if(w==5)showPinDialog();else runAdultSettingsAction(()->{if(w==1)showM3uDialog();else if(w==2)showPlaylistManager();else if(w==3)showXtreamDialog();else if(w==4)showEpgDialog();else if(w==6)showClearHistoryDialog();else if(w==7)showMtvPlaylistDialog();else if(w==8)showAutoPilotDialog();else if(w==9)showSmartRepairDialog();});}).show();}
+    private static final String[] APPEARANCE_THEME_IDS={"obsidian","neon","cyber","arctic","matrix","solar","crimson","titanium","ocean","aurora"};
+    private static final String[] APPEARANCE_THEME_NAMES={"Obsidienne Or","Neon Arena","Cyber Pulse","Arctic Pulse","Emerald Matrix","Solar Flare","Crimson Edge","Titanium","Oceanic Deep","Aurora X"};
+    private static final int[][] APPEARANCE_PALETTES={
+        {0xFF080706,0xFF17130F,0xFF241C15,0xFFB5A18B,0xFFB98532,0xFFE3B45B,0xFFFFC84A,0xFFFF5A36},
+        {0xFF090D16,0xFF101827,0xFF172337,0xFF9EACC0,0xFFFF6A00,0xFF287BFF,0xFFB5EF00,0xFFFF6A00},
+        {0xFF0A0715,0xFF171027,0xFF24183A,0xFFB8A7D4,0xFFFF3DCE,0xFF8B5CFF,0xFFFF7AE6,0xFF8B5CFF},
+        {0xFF07131E,0xFF102536,0xFF18364A,0xFFA9C4D6,0xFF00C8E8,0xFF3D8DFF,0xFF65F0FF,0xFF168BA8},
+        {0xFF06140F,0xFF0C2419,0xFF143626,0xFFA9C8B2,0xFF26D07C,0xFF7CE7A5,0xFFB5FFCE,0xFF178D55},
+        {0xFF160D08,0xFF2A180E,0xFF3B2415,0xFFCDB69D,0xFFFF8A00,0xFFFFC247,0xFFFFE08A,0xFFCF4C13},
+        {0xFF16090D,0xFF2B111B,0xFF3A1A26,0xFFD0AAB4,0xFFFF355E,0xFFFF6B81,0xFFFF9AAE,0xFFAF173A},
+        {0xFF0B1017,0xFF1A2430,0xFF263442,0xFFB7C2CE,0xFFD5E1EC,0xFF78A8D8,0xFFFFFFFF,0xFF526D89},
+        {0xFF06131A,0xFF0D2630,0xFF143843,0xFFA5C4C9,0xFF00C2A8,0xFF3C9DB7,0xFF72F5D7,0xFF147F82},
+        {0xFF0A0D1C,0xFF171D38,0xFF222C4C,0xFFB7C0E8,0xFF8A7CFF,0xFF39D7FF,0xFFBDFF73,0xFF6255C8}
+    };
+    private void applySavedAppearanceTheme(){
+        String fallback=APP_DEFAULT_THEME;
+        String selected=prefs==null?fallback:prefs.getString("appearance_theme",fallback);
+        int index=0;
+        for(int i=0;i<APPEARANCE_THEME_IDS.length;i++)if(APPEARANCE_THEME_IDS[i].equals(selected)){index=i;break;}
+        int[] p=APPEARANCE_PALETTES[index];
+        BG=p[0];PANEL=p[1];CARD=p[2];MUTED=p[3];ACCENT=p[4];CYAN=p[5];FOCUS_GOLD=p[6];FOCUS_RED=p[7];
+    }
+    private String appearanceLayout(){return prefs==null?"grid":prefs.getString("appearance_layout","grid");}
+    private int appearanceHeroHeight(int normal){String layout=appearanceLayout();if("cinema".equals(layout))return 178;if("compact".equals(layout))return 108;if("panorama".equals(layout))return 128;return normal;}
+    private int appearanceTileHeight(int normal){String layout=appearanceLayout();if("cinema".equals(layout))return normal+12;if("compact".equals(layout))return Math.max(58,normal-16);if("panorama".equals(layout))return Math.max(62,normal-8);return normal;}
+    private int appearanceSectionHeight(int normal){String layout=appearanceLayout();if("compact".equals(layout))return Math.max(58,normal-12);if("cinema".equals(layout))return normal+8;return normal;}
+    private void showAppearanceDialog(){
+        String[] actions={"Couleurs et ambiance","Disposition de l’accueil","Réinitialiser l’apparence"};
+        new AlertDialog.Builder(this).setTitle("Apparence et thèmes").setItems(actions,(dialog,which)->{
+            if(which==0)showAppearanceThemePicker();
+            else if(which==1)showAppearanceLayoutPicker();
+            else{prefs.edit().remove("appearance_theme").remove("appearance_layout").apply();Toast.makeText(this,"Apparence réinitialisée",Toast.LENGTH_SHORT).show();recreate();}
+        }).show();
+    }
+    private void showAppearanceThemePicker(){
+        String[] labels=new String[APPEARANCE_THEME_NAMES.length];
+        for(int i=0;i<labels.length;i++)labels[i]=APPEARANCE_THEME_NAMES[i];
+        String selected=prefs.getString("appearance_theme",APP_DEFAULT_THEME);int checked=0;
+        for(int i=0;i<APPEARANCE_THEME_IDS.length;i++)if(APPEARANCE_THEME_IDS[i].equals(selected)){checked=i;break;}
+        new AlertDialog.Builder(this).setTitle("Choisir un thème").setSingleChoiceItems(labels,checked,(dialog,which)->{
+            prefs.edit().putString("appearance_theme",APPEARANCE_THEME_IDS[which]).apply();
+            dialog.dismiss();recreate();
+        }).setNegativeButton("Annuler",null).show();
+    }
+    private void showAppearanceLayoutPicker(){
+        final String[] ids={"grid","cinema","compact","panorama"};
+        final String[] labels={"Grille équilibrée","Cinéma immersif","Compact","Panorama"};
+        String selected=appearanceLayout();int checked=0;
+        for(int i=0;i<ids.length;i++)if(ids[i].equals(selected)){checked=i;break;}
+        new AlertDialog.Builder(this).setTitle("Disposition de l’accueil").setSingleChoiceItems(labels,checked,(dialog,which)->{
+            prefs.edit().putString("appearance_layout",ids[which]).apply();
+            dialog.dismiss();recreate();
+        }).setNegativeButton("Annuler",null).show();
+    }
+    private void showSettings(){String[] options={"Changer de profil (Adulte / Enfant)","Ajouter une playlist M3U","Gérer les playlists M3U","Connexion Xtream Codes","Configurer le guide TV (XMLTV)","Définir / modifier le code parental","Effacer l’historique et les reprises","Configurer la source MTV","MTv AutoPilot • Automatisation","MTv Smart Repair • Diagnostic","Apparence et thèmes"};new AlertDialog.Builder(this).setTitle("GLOBAL TV • Paramètres").setItems(options,(d,w)->{if(w==options.length-1){showAppearanceDialog();return;}if(w==0)showProfileDialog();else if(w==5)showPinDialog();else runAdultSettingsAction(()->{if(w==1)showM3uDialog();else if(w==2)showPlaylistManager();else if(w==3)showXtreamDialog();else if(w==4)showEpgDialog();else if(w==6)showClearHistoryDialog();else if(w==7)showMtvPlaylistDialog();else if(w==8)showAutoPilotDialog();else if(w==9)showSmartRepairDialog();});}).show();}
     private String buildSmartRepairExport(){
         return "MTv Smart Repair • Rapport de diagnostic\n\n"
             +PlaybackDiagnostics.buildReport(this)+"\n\n"+PerformanceDiagnostics.buildReport(this)+"\n\n"+AutoPilotAdvisor.buildReport(this)
