@@ -2378,6 +2378,27 @@ private boolean matchesAny(String value,String... terms){
             final ExoPlayer activePlayer=player;
             // Mesures réelles du décodeur vidéo pour distinguer un problème réseau d'un codec instable.
             activePlayer.addAnalyticsListener(new androidx.media3.exoplayer.analytics.AnalyticsListener(){
+                @Override public void onLoadCompleted(EventTime eventTime,androidx.media3.exoplayer.source.LoadEventInfo loadEventInfo,androidx.media3.exoplayer.source.MediaLoadData mediaLoadData){
+                    if(prefs==null||loadEventInfo==null)return;
+                    String host=loadEventInfo.uri==null?"hôte inconnu":loadEventInfo.uri.getHost();
+                    prefs.edit().putString("smart_repair_last_network_host",host==null?"hôte inconnu":host)
+                        .putLong("smart_repair_last_network_load_ms",loadEventInfo.loadDurationMs)
+                        .putLong("smart_repair_last_network_bytes",loadEventInfo.bytesLoaded)
+                        .putInt("smart_repair_last_network_data_type",mediaLoadData==null?0:mediaLoadData.dataType)
+                        .putLong("smart_repair_last_network_load_at",System.currentTimeMillis())
+                        .putString("smart_repair_last_network_result","chargement terminé").apply();
+                }
+                @Override public void onLoadError(EventTime eventTime,androidx.media3.exoplayer.source.LoadEventInfo loadEventInfo,androidx.media3.exoplayer.source.MediaLoadData mediaLoadData,IOException error,boolean wasCanceled){
+                    if(prefs==null)return;
+                    String host=loadEventInfo==null||loadEventInfo.uri==null?"hôte inconnu":loadEventInfo.uri.getHost();
+                    String type=error==null?"IOException":error.getClass().getSimpleName();
+                    prefs.edit().putString("smart_repair_last_network_host",host==null?"hôte inconnu":host)
+                        .putLong("smart_repair_last_network_load_ms",loadEventInfo==null?0L:loadEventInfo.loadDurationMs)
+                        .putInt("smart_repair_last_network_data_type",mediaLoadData==null?0:mediaLoadData.dataType)
+                        .putLong("smart_repair_last_network_load_at",System.currentTimeMillis())
+                        .putString("smart_repair_last_network_result",wasCanceled?"chargement annulé":"échec • "+type).apply();
+                    android.util.Log.w("MTv-Network","Media load failed host="+host+" durationMs="+(loadEventInfo==null?0L:loadEventInfo.loadDurationMs)+" type="+type);
+                }
                 @Override public void onVideoInputFormatChanged(EventTime eventTime,androidx.media3.common.Format format,androidx.media3.exoplayer.DecoderReuseEvaluation decoderReuseEvaluation){
                     if(prefs!=null&&format!=null)prefs.edit()
                         .putString("smart_repair_last_video_format",(format.sampleMimeType==null?"?":format.sampleMimeType)+" • "+format.width+"x"+format.height+" • "+format.frameRate+" fps")
