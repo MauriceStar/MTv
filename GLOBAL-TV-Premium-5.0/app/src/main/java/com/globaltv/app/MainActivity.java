@@ -2309,9 +2309,12 @@ private boolean matchesAny(String value,String... terms){
         return builder.build();
     }
     private boolean isTelevisionDevice(){
-        try{return getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
-            ||getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_TELEVISION);}
-        catch(Exception ignored){return false;}
+        try{
+            boolean feature=getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
+                ||getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_TELEVISION);
+            android.app.UiModeManager ui=(android.app.UiModeManager)getSystemService(UI_MODE_SERVICE);
+            return feature||(ui!=null&&ui.getCurrentModeType()==android.content.res.Configuration.UI_MODE_TYPE_TELEVISION);
+        }catch(Exception ignored){return false;}
     }
     private void recordDevicePlaybackSnapshot(){
         try{
