@@ -1764,26 +1764,26 @@ private boolean matchesAny(String value,String... terms){
     }
     private void renderHome(){
         showLinearCatalog();list.removeAllViews();homeRailFocusCards.clear();
-        LinearLayout hero=row();hero.setGravity(Gravity.CENTER_VERTICAL);GradientDrawable heroBg=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{0xFF101722,0xFF17243A,0xFF111923});heroBg.setCornerRadius(dp(18));hero.setBackground(heroBg);hero.setPadding(dp(18),dp(12),dp(15),dp(12));
+        LinearLayout hero=row();hero.setGravity(Gravity.CENTER_VERTICAL);GradientDrawable heroBg=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{PANEL,CARD,BG});heroBg.setCornerRadius(dp(18));hero.setBackground(heroBg);hero.setPadding(dp(18),dp(12),dp(15),dp(12));
         LinearLayout.LayoutParams heroParams=new LinearLayout.LayoutParams(-1,dp(appearanceHeroHeight(138)));heroParams.bottomMargin=dp(10);list.addView(hero,heroParams);
         LinearLayout copy=column();copy.setGravity(Gravity.CENTER_VERTICAL);hero.addView(copy,new LinearLayout.LayoutParams(0,-1,1f));
         TextView welcome=text("Bienvenue sur MTv",17,Color.WHITE,true);welcome.setMaxLines(1);copy.addView(welcome,new LinearLayout.LayoutParams(-1,dp(27)));
         TextView welcomeHint=text("Vos chaînes et vos découvertes, réunies au même endroit.",10,0xFFB8C6D8,false);welcomeHint.setMaxLines(2);copy.addView(welcomeHint,new LinearLayout.LayoutParams(-1,dp(30)));
         TextView live=text("▶  REGARDER LE DIRECT",10,0xFF1B1008,true);live.setId(View.generateViewId());live.setGravity(Gravity.CENTER);live.setBackground(bg(ACCENT,10));live.setTextColor(Color.BLACK);live.setFocusable(true);live.setClickable(true);LinearLayout.LayoutParams liveParams=new LinearLayout.LayoutParams(dp(174),dp(36));liveParams.topMargin=dp(5);copy.addView(live,liveParams);live.setOnFocusChangeListener((v,f)->stylePlayerButton((TextView)v,f));live.setOnClickListener(v->navigateTo("TV EN DIRECT"));
         LinearLayout signalPanel=column();signalPanel.setGravity(Gravity.CENTER);hero.addView(signalPanel,new LinearLayout.LayoutParams(dp(116),-1));
-        addSignalMeter(signalPanel,0xFFFFB24A);
+        addSignalMeter(signalPanel,ACCENT);
         addHomeDateWeather();
         if(search!=null)search.setNextFocusDownId(live.getId());
         TextView categoryHeading=text("✨",18,CYAN,true);categoryHeading.setId(View.generateViewId());categoryHeading.setFocusable(false);categoryHeading.setLetterSpacing(0.1f);list.addView(categoryHeading,new LinearLayout.LayoutParams(-1,dp(34)));
         HorizontalScrollView categoryScroll=new HorizontalScrollView(this);categoryScroll.setHorizontalScrollBarEnabled(false);categoryScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);LinearLayout categoryRow=row();categoryScroll.addView(categoryRow);list.addView(categoryScroll,new LinearLayout.LayoutParams(-1,dp(appearanceSectionHeight(92))));
-        String[][] quick=homeQuickCategories();int[] warm={0xFF68421B,0xFF78331E,0xFF925B20,0xFF4A2A18};View previous=null;int index=0;ArrayList<View> homeCategoryTiles=new ArrayList<>();
-        for(String[] item:quick){if(!getHomeCategories().contains(item[2]))continue;LinearLayout tile=column();tile.setId(View.generateViewId());tile.setGravity(Gravity.CENTER);tile.setPadding(dp(6),dp(5),dp(6),dp(4));GradientDrawable tileBg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{warm[index%warm.length],PANEL});tileBg.setCornerRadius(dp(11));tile.setBackground(tileBg);tile.setFocusable(true);tile.setClickable(true);if(previous==null){tile.setNextFocusUpId(live.getId());}else{previous.setNextFocusRightId(tile.getId());tile.setNextFocusLeftId(previous.getId());}LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(dp(105),dp(appearanceTileHeight(78)));tp.rightMargin=dp(8);categoryRow.addView(tile,tp);TextView glyph=text(item[0],23,0xFF72B0FF,true);glyph.setGravity(Gravity.CENTER);tile.addView(glyph,new LinearLayout.LayoutParams(-1,dp(40)));TextView label=text(item[1],9,Color.WHITE,true);label.setGravity(Gravity.CENTER);label.setMaxLines(2);tile.addView(label,new LinearLayout.LayoutParams(-1,dp(28)));tile.setOnFocusChangeListener((v,focused)->{if(focused){GradientDrawable d=bg(0xFFFFB24A,11);d.setStroke(dp(2),0xFF56A0FF);v.setBackground(d);}else v.setBackground(tileBg);});tile.setOnClickListener(v->navigateTo(item[2]));homeCategoryTiles.add(tile);previous=tile;index++;}
+        String[][] quick=homeQuickCategories();int[] warm={ACCENT,CYAN,FOCUS_GOLD,PANEL};View previous=null;int index=0;ArrayList<View> homeCategoryTiles=new ArrayList<>();
+        for(String[] item:quick){if(!getHomeCategories().contains(item[2]))continue;LinearLayout tile=column();tile.setId(View.generateViewId());tile.setGravity(Gravity.CENTER);tile.setPadding(dp(6),dp(5),dp(6),dp(4));GradientDrawable tileBg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{warm[index%warm.length],PANEL});tileBg.setCornerRadius(dp(11));tile.setBackground(tileBg);tile.setFocusable(true);tile.setClickable(true);if(previous==null){tile.setNextFocusUpId(live.getId());}else{previous.setNextFocusRightId(tile.getId());tile.setNextFocusLeftId(previous.getId());}LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(dp(105),dp(appearanceTileHeight(78)));tp.rightMargin=dp(8);categoryRow.addView(tile,tp);TextView glyph=text(item[0],23,CYAN,true);glyph.setGravity(Gravity.CENTER);tile.addView(glyph,new LinearLayout.LayoutParams(-1,dp(40)));TextView label=text(item[1],9,Color.WHITE,true);label.setGravity(Gravity.CENTER);label.setMaxLines(2);tile.addView(label,new LinearLayout.LayoutParams(-1,dp(28)));tile.setOnFocusChangeListener((v,focused)->{if(focused){GradientDrawable d=bg(ACCENT,11);d.setStroke(dp(2),FOCUS_GOLD);v.setBackground(d);}else v.setBackground(tileBg);});tile.setOnClickListener(v->navigateTo(item[2]));homeCategoryTiles.add(tile);previous=tile;index++;}
         if(!homeCategoryTiles.isEmpty())live.setNextFocusDownId(homeCategoryTiles.get(0).getId());
         homeRailFocusCards.clear();homeRailFocusCards.addAll(homeCategoryTiles);
-        ArrayList<MediaEntry> history=getHomeHistoryEntries(8);addHomeRail("REPRENDRE LA LECTURE",history,0xFFFFB24A);
-        ArrayList<MediaEntry> favs=getHomeFavoriteEntries(8);addHomeRail("MES FAVORIS",favs,0xFF287BFF);
-        if(!history.isEmpty())addHomeRail("VOS DERNIÈRES CHAÎNES",history,0xFFE3B45B);
-        addHomeWorldRegions(0xFFFFB24A);
+        ArrayList<MediaEntry> history=getHomeHistoryEntries(8);addHomeRail("REPRENDRE LA LECTURE",history,ACCENT);
+        ArrayList<MediaEntry> favs=getHomeFavoriteEntries(8);addHomeRail("MES FAVORIS",favs,CYAN);
+        if(!history.isEmpty())addHomeRail("VOS DERNIÈRES CHAÎNES",history,FOCUS_GOLD);
+        addHomeWorldRegions(ACCENT);
     }
 
     private void renderHistory(){
