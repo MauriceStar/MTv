@@ -3177,8 +3177,6 @@ private boolean matchesAny(String value,String... terms){
         private int appearanceHeroHeight(int normal){switch(appearanceLayout()){case "command":return 78;case "compact":return 66;case "cinema":return 154;case "horizon":return 84;case "split":return 104;case "gallery":return 112;case "focus":return 166;case "panorama":return 72;case "cards":return 92;default:return normal;}}
     private int appearanceTileHeight(int normal){switch(appearanceLayout()){case "command":return 66;case "compact":return 56;case "cinema":return 118;case "horizon":return 72;case "split":return 92;case "gallery":return 104;case "focus":return 126;case "panorama":return 64;case "cards":return 82;default:return normal;}}
     private int appearanceSectionHeight(int normal){switch(appearanceLayout()){case "compact":case "panorama":return Math.max(58,normal-14);case "cinema":case "focus":return normal+16;case "gallery":return normal+8;default:return normal;}}
-    private int appearanceTileHeight(int normal){String layout=appearanceLayout();if("cinema".equals(layout))return normal+12;if("compact".equals(layout))return Math.max(58,normal-16);if("panorama".equals(layout))return Math.max(62,normal-8);return normal;}
-    private int appearanceSectionHeight(int normal){String layout=appearanceLayout();if("compact".equals(layout))return Math.max(58,normal-12);if("cinema".equals(layout))return normal+8;return normal;}
     private void showAppearanceDialog(){
         String[] actions={"Couleurs et ambiance","Disposition de l’accueil","Réinitialiser l’apparence"};
         new AlertDialog.Builder(this).setTitle("Apparence et thèmes").setItems(actions,(dialog,which)->{
