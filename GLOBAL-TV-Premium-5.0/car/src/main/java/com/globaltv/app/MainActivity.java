@@ -61,6 +61,11 @@ public class MainActivity extends AppCompatActivity {
         r->{Thread t=new Thread(r,"globaltv-io");t.setPriority(Thread.NORM_PRIORITY-1);return t;},
         new ThreadPoolExecutor.AbortPolicy());
     private final Handler mainHandler=new Handler(Looper.getMainLooper());
+    // La lecture paginée Room ne doit pas monopoliser les deux workers utilisés par le catalogue.
+    private final ThreadPoolExecutor catalogDbIo=new ThreadPoolExecutor(1,1,30L,TimeUnit.SECONDS,
+        new ArrayBlockingQueue<Runnable>(1),
+        r->{Thread t=new Thread(r,"mtv-car-db");t.setPriority(Thread.MIN_PRIORITY);return t;},
+        new ThreadPoolExecutor.DiscardOldestPolicy());
     private Runnable pendingSearch;
     // Cache les termes normalisés : ils ne doivent pas être recalculés pour chaque élément du catalogue.
     private String cachedSearchQuery=null;
@@ -2326,9 +2331,15 @@ private boolean matchesAny(String value,String... terms){
             // de la base locale (qui peut contenir jusqu'à 30 000 lignes) ne bloque
             // plus l'ouverture de la rubrique sur les TV Box.
             if(warmLocalDatabase){
-                List<MediaEntry> extraLocalEntries=getLocalDatabaseSnapshot(sourceSnapshot,request);
-                if(!destroyed&&request==catalogRequestId&&sectionSnapshot.equals(section)&&!extraLocalEntries.isEmpty()){
-                    postUi(()->{if(!destroyed&&request==catalogRequestId&&sectionSnapshot.equals(section))renderList();});
+                try{
+                    catalogDbIo.execute(()->{
+                        List<MediaEntry> extraLocalEntries=getLocalDatabaseSnapshot(sourceSnapshot,request);
+                        if(!destroyed&&request==catalogRequestId&&sectionSnapshot.equals(section)&&!extraLocalEntries.isEmpty()){
+                            postUi(()->{if(!destroyed&&request==catalogRequestId&&sectionSnapshot.equals(section))renderList();});
+                        }
+                    });
+                }catch(RejectedExecutionException dbQueueFull){
+                    android.util.Log.w("MTv-Catalog","Deferred local catalogue warm-up skipped; a newer request is pending");
                 }
             }
         });
@@ -2436,6 +2447,21 @@ private boolean matchesAny(String value,String... terms){
             return feature||(ui!=null&&ui.getCurrentModeType()==android.content.res.Configuration.UI_MODE_TYPE_TELEVISION);
         }catch(Exception ignored){return false;}
     }
+    private long readProcMemInfoKb(String field){
+        java.io.BufferedReader reader=null;
+        try{
+            reader=new java.io.BufferedReader(new java.io.FileReader("/proc/meminfo"));
+            String line;
+            while((line=reader.readLine())!=null){
+                if(line.startsWith(field+":")){
+                    String[] parts=line.trim().split("\\s+");
+                    if(parts.length>=2)return Long.parseLong(parts[1]);
+                }
+            }
+        }catch(Exception ignored){}
+        finally{if(reader!=null)try{reader.close();}catch(IOException ignored){}}
+        return -1L;
+    }
     private void recordDevicePlaybackSnapshot(){
         try{
             android.app.ActivityManager manager=(android.app.ActivityManager)getSystemService(ACTIVITY_SERVICE);
@@ -2443,8 +2469,15 @@ private boolean matchesAny(String value,String... terms){
             if(manager!=null)manager.getMemoryInfo(memory);
             String manufacturer=android.os.Build.MANUFACTURER==null?"inconnu":android.os.Build.MANUFACTURER;
             String model=android.os.Build.MODEL==null?"inconnu":android.os.Build.MODEL;
-            long availableMb=manager==null?0L:memory.availMem/(1024L*1024L);
-            long totalMb=manager==null?0L:memory.totalMem/(1024L*1024L);
+            long availableBytes=manager==null?0L:memory.availMem;
+            long totalBytes=manager==null?0L:memory.totalMem;
+            // Certains firmwares d'autoradio renvoient des champs MemoryInfo à zéro.
+            // /proc/meminfo fournit un repli local sans permission ni donnée réseau.
+            if(totalBytes<=0L)totalBytes=readProcMemInfoKb("MemTotal")*1024L;
+            if(availableBytes<=0L)availableBytes=readProcMemInfoKb("MemAvailable")*1024L;
+            if(availableBytes<=0L)availableBytes=readProcMemInfoKb("MemFree")*1024L;
+            long availableMb=availableBytes>0L?availableBytes/(1024L*1024L):-1L;
+            long totalMb=totalBytes>0L?totalBytes/(1024L*1024L):-1L;
             if(prefs!=null)prefs.edit()
                 .putString("smart_repair_device",manufacturer+" "+model+" • Android "+android.os.Build.VERSION.RELEASE+" (API "+android.os.Build.VERSION.SDK_INT+")")
                 .putLong("smart_repair_available_ram_mb",availableMb)
@@ -2572,7 +2605,13 @@ private boolean matchesAny(String value,String... terms){
                 @Override public void onPlayerError(androidx.media3.common.PlaybackException e){
                     MediaEntry diagnosticEntry=currentEntry;
                     String diagnosticAddress=diagnosticEntry!=null?diagnosticEntry.url:c.url;
-                    try{PlaybackDiagnostics.record(MainActivity.this,e.errorCode,safeHost(diagnosticAddress),e.getClass().getSimpleName());}catch(RuntimeException diagnosticError){android.util.Log.w("MTv-Player","Playback error diagnostic could not be saved",diagnosticError);}
+                    String errorDetail=e.errorCodeName;
+                    Throwable rootCause=e.getCause();
+                    if(rootCause!=null){
+                        String causeType=rootCause.getClass().getSimpleName();
+                        errorDetail=(errorDetail==null?"":errorDetail+" • ")+"cause "+causeType;
+                    }
+                    try{PlaybackDiagnostics.record(MainActivity.this,e.errorCode,safeHost(diagnosticAddress),e.getClass().getSimpleName(),errorDetail);}catch(RuntimeException diagnosticError){android.util.Log.w("MTv-Player","Playback error diagnostic could not be saved",diagnosticError);}
                     android.util.Log.w("MTv-Player","Playback error code="+e.errorCode+" host="+safeHost(diagnosticAddress)+" type="+e.getClass().getSimpleName());
                     final int errorIndex=activePlayer.getCurrentMediaItemIndex();
                     final String errorUrl=diagnosticEntry!=null&&diagnosticEntry.url!=null?diagnosticEntry.url:
@@ -3015,6 +3054,11 @@ private boolean matchesAny(String value,String... terms){
             settings.setLoadWithOverviewMode(true);settings.setUseWideViewPort(true);
             settings.setMediaPlaybackRequiresUserGesture(false);
             settings.setCacheMode(android.webkit.WebSettings.LOAD_DEFAULT);
+            // Réduit les ressources WebView concurrentes sur les autoradios à faible RAM.
+            if(isCarEdition()){
+                settings.setLoadsImagesAutomatically(!isMemoryConstrained());
+                settings.setBlockNetworkImage(isMemoryConstrained());
+            }
             settings.setSupportZoom(false);settings.setBuiltInZoomControls(false);settings.setDisplayZoomControls(false);
             if(android.os.Build.VERSION.SDK_INT>=23)settings.setOffscreenPreRaster(false);
             mtvWebView.setWebViewClient(new WebViewClient(){
@@ -3830,6 +3874,7 @@ private boolean matchesAny(String value,String... terms){
         if(webCustomView!=null)hideWebCustomView();
         for(WebView popup:new HashSet<>(webPopupViews)){try{popup.stopLoading();popup.destroy();}catch(Exception ignored){}}webPopupViews.clear();
         if(mtvWebView!=null){try{mtvWebView.stopLoading();mtvWebView.loadUrl("about:blank");mtvWebView.clearHistory();if(mtvWebView.getParent() instanceof ViewGroup)((ViewGroup)mtvWebView.getParent()).removeView(mtvWebView);mtvWebView.destroy();}catch(Exception ignored){}mtvWebView=null;}
+        try{catalogDbIo.shutdownNow();}catch(RuntimeException dbShutdownError){android.util.Log.w("MTv-Lifecycle","Unable to stop catalogue database worker",dbShutdownError);}
         try{savePlaybackPosition();}catch(RuntimeException saveError){android.util.Log.w("MTv-Lifecycle","Unable to save playback state during destruction",saveError);}try{releasePlayer();}catch(RuntimeException releaseError){android.util.Log.e("MTv-Lifecycle","Player cleanup failed during destruction",releaseError);}try{io.shutdownNow();}catch(RuntimeException shutdownError){android.util.Log.w("MTv-Lifecycle","Background executor shutdown failed",shutdownError);}finally{super.onDestroy();}
     }
 }
