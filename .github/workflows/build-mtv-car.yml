@@ -1,0 +1,49 @@
+name: Build MTv Car APK
+
+on:
+  push:
+    branches:
+      - feature/mtv-car-edition
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build MTv Car (Android)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+
+      - name: Install Android SDK packages
+        run: sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/gradle-build-action@v3
+        with:
+          gradle-version: '8.9'
+
+      - name: Build dedicated car APK
+        working-directory: GLOBAL-TV-Premium-5.0
+        run: gradle :car:assembleDebug --no-daemon --stacktrace
+
+      - name: Upload MTv Car APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: mtv-car-debug-apk
+          path: GLOBAL-TV-Premium-5.0/car/build/outputs/apk/debug/car-debug.apk
+          if-no-files-found: error
+          retention-days: 14
