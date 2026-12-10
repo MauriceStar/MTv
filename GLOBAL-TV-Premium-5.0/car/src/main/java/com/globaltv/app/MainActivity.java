@@ -2605,7 +2605,7 @@ private boolean matchesAny(String value,String... terms){
                 @Override public void onPlayerError(androidx.media3.common.PlaybackException e){
                     MediaEntry diagnosticEntry=currentEntry;
                     String diagnosticAddress=diagnosticEntry!=null?diagnosticEntry.url:c.url;
-                    String errorDetail=e.errorCodeName;
+                    String errorDetail=androidx.media3.common.PlaybackException.getErrorCodeName(e.errorCode);
                     Throwable rootCause=e.getCause();
                     if(rootCause!=null){
                         String causeType=rootCause.getClass().getSimpleName();
