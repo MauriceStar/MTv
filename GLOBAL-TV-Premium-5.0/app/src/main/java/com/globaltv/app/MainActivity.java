@@ -1578,10 +1578,10 @@ private void loadAllPlaylists(boolean force){
             {"papouasie-nouvelle-guinée","papua new guinea"}
         };
         for(String[] groupAliases:aliases)if(groupAliases[0].equalsIgnoreCase(filter)){
-            for(String alias:groupAliases)if(value.contains(alias))return true;
+            for(String alias:groupAliases)if(containsCategoryPhrase(value,alias))return true;
             return false;
         }
-        return value.contains(f);
+        return containsCategoryPhrase(value,f);
     }
          private boolean isFrenchLanguageEntry(MediaEntry entry){
          if(entry==null)return false;
@@ -1597,15 +1597,19 @@ private void loadAllPlaylists(boolean force){
          if(matchesAnyLower(name,"english","anglais","español","espanol","spanish","arabic","arabe","português","portugues","portuguese","deutsch","german","italiano","italian","turkish","russian","hindi"))return false;
          return matchesAnyLower(metadata,"tv5 monde","tv5monde","france 24","france 2","france 3","france 4","france 5","franceinfo","france info","tf1","m6","arte france","cnews","bfm tv","bfmtv","lci","w9","tfx","canal+","canal plus","rtbf","rtp","radio canada","radio-canada","tva","tele quebec","télé québec","ortb","rti","tvt togo","tv togolaise","nci côte","nci cote");
      }
+     private boolean containsCategoryPhrase(String value,String term){
+        String haystack=" "+epgLookupKey(value)+" ";
+        String needle=epgLookupKey(term);
+        return !needle.isEmpty()&&haystack.contains(" "+needle+" ");
+    }
      private boolean matchesAnyLower(String value,String... terms){
         if(value==null)return false;
-        for(String term:terms)if(value.contains(term))return true;
+        for(String term:terms)if(containsCategoryPhrase(value,term))return true;
         return false;
      }
 private boolean matchesAny(String value,String... terms){
         if(value==null)return false;
-        String v=value.toLowerCase(Locale.ROOT);
-        for(String term:terms)if(v.contains(term))return true;
+        for(String term:terms)if(containsCategoryPhrase(value,term))return true;
         return false;
     }
     private void stylePlayerButton(TextView button,boolean focused){
@@ -3424,8 +3428,12 @@ private boolean matchesAny(String value,String... terms){
         if(cachedSearchTokens.length==0)return true;
         StringBuilder searchable=new StringBuilder(128);
         if(normalizedValues!=null)for(String value:normalizedValues)if(value!=null&&!value.isEmpty())searchable.append(value).append(' ');
-        String haystack=searchable.toString();
-        for(String token:cachedSearchTokens)if(!haystack.contains(token))return false;
+        String haystack=" "+searchable.toString().trim()+" ";
+        for(String token:cachedSearchTokens){
+            String normalizedToken=epgLookupKey(token);
+            if(normalizedToken.isEmpty())continue;
+            if(!haystack.contains(" "+normalizedToken+" "))return false;
+        }
         return true;
     }
     private boolean matchesSearchFields(String query,String... values){
@@ -3472,12 +3480,16 @@ private boolean matchesAny(String value,String... terms){
         if(value==null||value.isEmpty())return "";
         String normalized=Normalizer.normalize(value.trim().toLowerCase(Locale.ROOT),Normalizer.Form.NFD);
         StringBuilder out=new StringBuilder(normalized.length());
+        boolean separator=true;
         for(int i=0;i<normalized.length();i++){
             char ch=normalized.charAt(i);
             int kind=Character.getType(ch);
             if(kind==Character.NON_SPACING_MARK||kind==Character.COMBINING_SPACING_MARK||kind==Character.ENCLOSING_MARK)continue;
-            if((ch>='a'&&ch<='z')||(ch>='0'&&ch<='9'))out.append(ch);
+            if((ch>='a'&&ch<='z')||(ch>='0'&&ch<='9')){out.append(ch);separator=false;}
+            else if(!separator){out.append(' ');separator=true;}
         }
+        int length=out.length();
+        if(length>0&&out.charAt(length-1)==' ')out.setLength(length-1);
         return out.toString();
     }
     private String findEpgProgram(Map<String,String> programs,MediaEntry entry){
