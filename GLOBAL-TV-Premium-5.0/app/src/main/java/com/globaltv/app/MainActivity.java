@@ -1459,6 +1459,12 @@ private void loadAllPlaylists(boolean force){
     }
     private boolean hasHistory(MediaEntry c){if(c==null||c.url==null||c.url.isEmpty())return false;try{return historyKeysCache.contains("history_"+key(c.url));}catch(Exception ex){return false;}}
     private long historyPosition(MediaEntry c){if(c==null||c.url==null||prefs==null)return 0L;try{Object value=prefs.getAll().get("position_"+key(c.url));return value instanceof Number?Math.max(0L,((Number)value).longValue()):0L;}catch(Exception ex){return 0L;}}
+    private boolean matchesCategoryTerms(String value,String... terms){
+        if(value==null||value.isEmpty())return false;
+        String text=value.toLowerCase(Locale.ROOT).replace('_',' ').replace('-',' ').replace('|',' ');
+        for(String term:terms){String needle=term.toLowerCase(Locale.ROOT);int from=0;while((from=text.indexOf(needle,from))>=0){int end=from+needle.length();boolean left=from==0||!Character.isLetterOrDigit(text.charAt(from-1));boolean right=end>=text.length()||!Character.isLetterOrDigit(text.charAt(end));if(left&&right)return true;from++;}}
+        return false;
+    }
     private boolean matchSection(MediaEntry c){return matchSection(c,section);}
     private boolean matchSection(MediaEntry c,String targetSection){
         if(c==null||c.url==null||c.url.isEmpty())return false;
@@ -1466,9 +1472,13 @@ private void loadAllPlaylists(boolean force){
         if(targetSection.equals("RADIO"))return isRadioEntry(c);
         if(targetSection.equals("MUSIQUE"))return isMusicEntry(c)&&!isRadioEntry(c);
         if(targetSection.equals("INFOS"))return isNewsEntry(c);
-        c.refreshNormalizedFields();String g=c.normalizedGroup,n=c.normalizedName;if(targetSection.equals("FAVORIS")){if(!favorites.contains(c.url))return false;if(activeFilter!=null&&!activeFilter.equals("Tout")){Set<String> group=favoriteGroups.get(activeFilter);return group!=null&&group.contains(c.url);}return true;}if(targetSection.equals("HISTORIQUE"))return hasHistory(c);if(targetSection.equals("GUIDE TV"))return (c.type.equals("live")||c.type.equals("m3u"))&&!c.tvgId.isEmpty()&&!isRadioEntry(c);String type=c.type==null?"":c.type;if(targetSection.equals("TV EN DIRECT"))return (type.equals("live")||type.equals("m3u"))&&!isRadioEntry(c);if(targetSection.equals("FILMS"))return type.equals("movie")||g.contains("movie")||g.contains("film")||g.contains("vod");if(targetSection.equals("SÉRIES"))return type.equals("series")||g.contains("series");String categoryText=g+" "+n+" "+(c.tvgId==null?"":c.tvgId)+" "+(c.genre==null?"":c.genre)+" "+(c.plot==null?"":c.plot)+" "+(c.seriesTitle==null?"":c.seriesTitle);
+        c.refreshNormalizedFields();String g=c.normalizedGroup,n=c.normalizedName;if(targetSection.equals("FAVORIS")){if(!favorites.contains(c.url))return false;if(activeFilter!=null&&!activeFilter.equals("Tout")){Set<String> group=favoriteGroups.get(activeFilter);return group!=null&&group.contains(c.url);}return true;}if(targetSection.equals("HISTORIQUE"))return hasHistory(c);if(targetSection.equals("GUIDE TV"))return (c.type.equals("live")||c.type.equals("m3u"))&&!c.tvgId.isEmpty()&&!isRadioEntry(c);String type=c.type==null?"":c.type;if(targetSection.equals("TV EN DIRECT"))return (type.equals("live")||type.equals("m3u"))&&!isRadioEntry(c);if(targetSection.equals("FILMS"))return type.equals("movie")||g.contains("movie")||g.contains("film")||g.contains("vod");if(targetSection.equals("SÉRIES"))return type.equals("series")||g.contains("series");String categoryText=g+" "+n+" "+(c.genre==null?"":c.genre);
         if(targetSection.equals("ANIMÉS"))return matchesAny(categoryText,"anime","animé","animes","animés","anime tv","anime series","anime movies","animation","animations","animated series","animated movies","cartoon","cartoons","manga","mangas","toon","toons","otaku","shonen","shounen","shojo","shoujo","seinen","isekai","animax","crunchyroll","japanese animation","japanimation","anime japan","dessin animé","dessins animés","dessin anime","animation japonaise","kids animation","children animation");
-        if(targetSection.equals("SPORTS"))return matchesAny(categoryText,"sport","football","soccer","basket","tennis","rugby","cricket","formula 1","f1","motogp","volley","boxing","wrestling");
+        if(targetSection.equals("SPORTS")){
+            if(isNewsEntry(c))return false;
+            String sportMetadata=g+" "+n+" "+(c.genre==null?"":c.genre);
+            return matchesCategoryTerms(sportMetadata,"sport","sports","football","soccer","basketball","basket","tennis","rugby","cricket","formula 1","f1","motogp","moto gp","volleyball","volley","boxing","wrestling","handball","golf","athletics","athlétisme","combat","ufc","mma","nascar","motorsport","sport tv","sports tv","eurosport","bein sports","skysports","sky sports","canal+ sport","canal sport");
+        }
         if(targetSection.equals("CINÉMA"))return c.type.equals("movie")||matchesAny(categoryText,"cinema","cinéma","movie","film","vod");
         if(targetSection.equals("DIVERTISSEMENT"))return matchesAny(categoryText,"entertainment","divertissement","variety","variete","reality","show","talk show","comedy","humour","game show");
         if(targetSection.equals("JEUNESSE"))return matchesAny(categoryText,"kids","children","jeunesse","junior","cartoon","child","preschool","family");
@@ -2875,9 +2885,14 @@ private boolean matchesAny(String value,String... terms){
                 "adservice.google.com","popads.net","popcash.net","propellerads.com","exoclick.com",
                 "trafficjunky.net","adsterra.com","taboola.com","outbrain.com","criteo.com",
                 "smartadserver.com","adroll.com","mgid.com","adnxs.com","bidvertiser.com",
-                "hilltopads.com"," monetag.com","onclicka.com","juicyads.com"
+                "hilltopads.com","monetag.com","onclicka.com","juicyads.com","ad-maven.com","adcash.com","adskeeper.co.uk","pushground.com","richpush.co","evadav.com","trafficstars.com","plugrush.com","bidgear.com","adsco.re","adf.ly","linkvertise.com","yllix.com","a-ads.com","adform.net","media.net","revcontent.com","zedo.com","inmobi.com"
             };
             for(String domain:blocked){String clean=domain.trim();if(host.equals(clean)||host.endsWith("."+clean))return true;}
+            String path=uri.getPath()==null?"":uri.getPath().toLowerCase(Locale.ROOT);
+            String query=uri.getQuery()==null?"":uri.getQuery().toLowerCase(Locale.ROOT);
+            if(host.startsWith("ads.")||host.startsWith("adserver.")||host.startsWith("tracker.")||host.startsWith("pop."))return true;
+            if(path.matches(".*(/|^)(ads?|advert|advertising|popunder|popup|prebid|vast|vpaid)(/|\\\\.|$).*"))return true;
+            if(query.contains("adunit=")||query.contains("ad_slot=")||query.contains("popunder="))return true;
         }catch(Exception ignored){}
         return false;
     }
@@ -2901,6 +2916,13 @@ private boolean matchesAny(String value,String... terms){
             settings.setSupportZoom(false);settings.setBuiltInZoomControls(false);settings.setDisplayZoomControls(false);
             if(android.os.Build.VERSION.SDK_INT>=23)settings.setOffscreenPreRaster(false);
             mtvWebView.setWebViewClient(new WebViewClient(){
+                @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view,android.webkit.WebResourceRequest request){
+                    if(request!=null&&!request.isForMainFrame()){
+                        String resource=request.getUrl()==null?"":request.getUrl().toString();
+                        if(isBlockedAdRequest(resource))return new android.webkit.WebResourceResponse("text/plain","UTF-8",new java.io.ByteArrayInputStream(new byte[0]));
+                    }
+                    return super.shouldInterceptRequest(view,request);
+                }
                 @Override public boolean shouldOverrideUrlLoading(WebView view,android.webkit.WebResourceRequest request){
                     if(request==null||!request.isForMainFrame())return false;
                     String target=request.getUrl()==null?"":request.getUrl().toString();
