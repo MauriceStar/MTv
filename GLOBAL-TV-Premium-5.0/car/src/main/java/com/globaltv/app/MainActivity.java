@@ -3401,13 +3401,17 @@ private boolean matchesAny(String value,String... terms){
         try{
             long position=active.getCurrentPosition();
             long duration=active.getDuration();
-            if(duration<=0L||duration==androidx.media3.common.C.TIME_UNSET)return;
-            String positionKey="position_"+key(entry.url);
-            if(position<=5000L||position>=duration-15000L){
-                prefs.edit().remove(positionKey).apply();
+            String entryKey=key(entry.url);
+            String positionKey="position_"+entryKey;
+            boolean durationKnown=duration>0L&&duration!=androidx.media3.common.C.TIME_UNSET;
+            if(position<=5000L||(durationKnown&&position>=duration-15000L)){
+                prefs.edit().remove(positionKey).remove("duration_"+entryKey).apply();
                 return;
             }
-            prefs.edit().putLong(positionKey,position).putLong("duration_"+key(entry.url),duration).apply();
+            android.content.SharedPreferences.Editor editor=prefs.edit().putLong(positionKey,position);
+            if(durationKnown)editor.putLong("duration_"+entryKey,duration);
+            else editor.remove("duration_"+entryKey);
+            editor.apply();
         }catch(Exception e){android.util.Log.w("MTv-Player","Unable to save playback position",e);}
     }
     private void showCreateFavoriteGroup(){EditText name=field("Nom de la liste");new AlertDialog.Builder(this).setTitle("Créer une liste de favoris").setView(name).setNegativeButton("Annuler",null).setPositiveButton("Créer",(d,w)->{String n=name.getText().toString().trim();if(n.isEmpty())return;if(favoriteGroups.containsKey(n)){Toast.makeText(this,"Cette liste existe déjà",Toast.LENGTH_SHORT).show();return;}favoriteGroups.put(n,new LinkedHashSet<>());prefs.edit().putStringSet(profileFavoriteGroupsKey(),new HashSet<>(favoriteGroups.keySet())).apply();activeFilter=n;updateChips();renderList();}).show();}
@@ -3723,6 +3727,7 @@ private boolean matchesAny(String value,String... terms){
         try{com.bumptech.glide.Glide.get(this).trimMemory(ComponentCallbacks2.TRIM_MEMORY_COMPLETE);}
         catch(Exception memoryError){android.util.Log.w("MTv-Memory","Emergency image cache trim failed",memoryError);}
     }
+    @Override protected void onPause(){try{savePlaybackPosition();}catch(RuntimeException saveError){android.util.Log.w("MTv-Lifecycle","Unable to checkpoint playback on pause",saveError);}super.onPause();}
     @Override protected void onStart(){super.onStart();activityStarted=true;if(player!=null)startVideoFreezeWatchdog(player);if(resumePlaybackOnStart&&player!=null){resumePlaybackOnStart=false;if(resumePlaybackNeedsPrepare){resumePlaybackNeedsPrepare=false;try{player.prepare();}catch(RuntimeException resumeError){android.util.Log.w("MTv-Player","Unable to resume deferred playback preparation",resumeError);}}try{player.play();}catch(RuntimeException resumeError){android.util.Log.w("MTv-Player","Playback resume skipped after lifecycle change",resumeError);}}if(isWebSection(section)&&mtvWebView!=null){try{mtvWebView.onResume();mtvWebView.resumeTimers();}catch(Exception webError){android.util.Log.w("MTv-WebView","Unable to resume WebView",webError);}}if(playbackSaveRunnable!=null)mainHandler.postDelayed(playbackSaveRunnable,15000L);}
     @Override protected void onStop(){super.onStop();activityStarted=false;stopVideoFreezeWatchdog();if(playbackSaveRunnable!=null)mainHandler.removeCallbacks(playbackSaveRunnable);if(webCustomView!=null)hideWebCustomView();if(mtvWebView!=null){try{mtvWebView.onPause();mtvWebView.pauseTimers();}catch(Exception webError){android.util.Log.w("MTv-WebView","Unable to pause WebView",webError);}}if(isWebSection(section))navigateTo("ACCUEIL");if(player!=null){boolean shouldResume=false;try{shouldResume=player.getPlayWhenReady();}catch(RuntimeException stateError){android.util.Log.w("MTv-Lifecycle","Unable to read player state while stopping",stateError);}if(pendingPlaybackRetry!=null){mainHandler.removeCallbacks(pendingPlaybackRetry);pendingPlaybackRetry=null;resumePlaybackNeedsPrepare=shouldResume;}resumePlaybackOnStart=shouldResume;try{savePlaybackPosition();}catch(RuntimeException saveError){android.util.Log.w("MTv-Lifecycle","Unable to save playback state during backgrounding",saveError);}try{player.pause();}catch(RuntimeException pauseError){android.util.Log.w("MTv-Lifecycle","Unable to pause player during backgrounding",pauseError);}}}
     @Override protected void onDestroy(){
