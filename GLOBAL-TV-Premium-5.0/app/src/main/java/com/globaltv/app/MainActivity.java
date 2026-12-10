@@ -3408,7 +3408,48 @@ private boolean matchesAny(String value,String... terms){
         }catch(Exception e){android.util.Log.w("MTv-Player","Unable to save playback position",e);}
     }
     private void showCreateFavoriteGroup(){EditText name=field("Nom de la liste");new AlertDialog.Builder(this).setTitle("Créer une liste de favoris").setView(name).setNegativeButton("Annuler",null).setPositiveButton("Créer",(d,w)->{String n=name.getText().toString().trim();if(n.isEmpty())return;if(favoriteGroups.containsKey(n)){Toast.makeText(this,"Cette liste existe déjà",Toast.LENGTH_SHORT).show();return;}favoriteGroups.put(n,new LinkedHashSet<>());prefs.edit().putStringSet(profileFavoriteGroupsKey(),new HashSet<>(favoriteGroups.keySet())).apply();activeFilter=n;updateChips();renderList();}).show();}
-    private void showAssignFavoriteGroup(MediaEntry entry){if(entry==null||entry.url==null||entry.url.isEmpty())return;if(favoriteGroups.isEmpty()){Toast.makeText(this,"Crée d’abord une liste de favoris.",Toast.LENGTH_SHORT).show();return;}String[] names=favoriteGroups.keySet().toArray(new String[0]);new AlertDialog.Builder(this).setTitle("Choisir la playlist de destination").setMessage("La chaîne sera ajoutée à la liste sélectionnée et restera aussi disponible dans « Tout » des favoris.").setItems(names,(d,i)->{String groupName=names[i];Set<String> urls=favoriteGroups.get(groupName);if(urls==null){urls=new LinkedHashSet<>();favoriteGroups.put(groupName,urls);}boolean groupAdded=urls.add(entry.url);boolean generalAdded=favorites.add(entry.url);prefs.edit().putStringSet(profileFavoriteGroupKey(groupName),new HashSet<>(urls)).putStringSet(profileFavoritesKey(),new HashSet<>(favorites)).apply();if(section.equals("FAVORIS")){activeFilter=groupName;updateChips();renderList();}Toast.makeText(this,(groupAdded?"Chaîne ajoutée à « "+groupName+" »":"Cette chaîne est déjà dans « "+groupName+" »"),Toast.LENGTH_LONG).show();}).setNegativeButton("Annuler",null).show();}
+    private void showAssignFavoriteGroup(MediaEntry entry){
+        if(entry==null||entry.url==null||entry.url.isEmpty())return;
+        // Fusionne la mémoire active et les noms persistés pour ne pas masquer les listes créées.
+        LinkedHashSet<String> availableGroups=new LinkedHashSet<>(favoriteGroups.keySet());
+        Set<String> savedGroups=prefs.getStringSet(profileFavoriteGroupsKey(),new HashSet<>());
+        if(savedGroups!=null)for(String name:savedGroups)if(name!=null&&!name.trim().isEmpty())availableGroups.add(name);
+        if(availableGroups.isEmpty()){
+            new AlertDialog.Builder(this)
+                .setTitle("Aucune playlist disponible")
+                .setMessage("Crée d’abord une liste dans Favoris, puis réessaie.")
+                .setPositiveButton("Créer une liste",(dialog,which)->showCreateFavoriteGroup())
+                .setNegativeButton("Annuler",null)
+                .show();
+            return;
+        }
+        String[] names=availableGroups.toArray(new String[0]);
+        // Ne pas combiner setMessage() et setItems() : sur certains thèmes Android,
+        // le message masque la liste et donne l'impression qu'aucune destination n'existe.
+        new AlertDialog.Builder(this)
+            .setTitle("Choisir la playlist de destination")
+            .setItems(names,(dialog,index)->{
+                String groupName=names[index];
+                Set<String> current=favoriteGroups.get(groupName);
+                LinkedHashSet<String> urls=new LinkedHashSet<>(current==null?new HashSet<>():current);
+                boolean groupAdded=urls.add(entry.url);
+                favoriteGroups.put(groupName,urls);
+                favorites.add(entry.url);
+                prefs.edit()
+                    .putStringSet(profileFavoriteGroupKey(groupName),new HashSet<>(urls))
+                    .putStringSet(profileFavoriteGroupsKey(),new HashSet<>(availableGroups))
+                    .putStringSet(profileFavoritesKey(),new HashSet<>(favorites))
+                    .apply();
+                if(section.equals("FAVORIS")){
+                    activeFilter=groupName;
+                    updateChips();
+                    renderList();
+                }
+                Toast.makeText(this,(groupAdded?"Chaîne ajoutée à « "+groupName+" »":"Cette chaîne est déjà dans « "+groupName+" »"),Toast.LENGTH_LONG).show();
+            })
+            .setNegativeButton("Annuler",null)
+            .show();
+    }
     // Recherche multi-termes : les mots saisis sont normalisés une seule fois par requête.
     private void prepareSearchTokens(String query){
         String normalizedQuery=query==null?"":query.trim();
