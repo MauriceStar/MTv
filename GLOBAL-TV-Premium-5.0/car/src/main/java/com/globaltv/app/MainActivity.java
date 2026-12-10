@@ -400,6 +400,8 @@ private String[] progressiveSearchTokens=new String[0];
         // Les TV Box ont souvent un CPU/IO plus lent que les téléphones malgré une RAM élevée : limiter le premier rendu, pas le catalogue complet.
         if(isTelevisionDevice())maxRenderItems=Math.min(maxRenderItems,64);
     }
+    private boolean isCarEdition(){return true;}
+    private int carSidebarWidth(){int widthDp=getResources().getConfiguration().screenWidthDp;return widthDp<700?132:156;}
     private int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+.5f);}
     private GradientDrawable bg(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
     private TextView text(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);t.setGravity(Gravity.CENTER_VERTICAL);return t;}
@@ -500,22 +502,22 @@ private String[] progressiveSearchTokens=new String[0];
 
     private void buildUi(){
         root=row();root.setBackgroundColor(BG);setContentView(root);
-        sidebarShell=column();sidebarShell.setBackgroundColor(PANEL);root.addView(sidebarShell,new LinearLayout.LayoutParams(dp(220),-1));
+        sidebarShell=column();sidebarShell.setBackgroundColor(PANEL);root.addView(sidebarShell,new LinearLayout.LayoutParams(dp(carSidebarWidth()),-1));
         LinearLayout brand=row();brand.setGravity(Gravity.CENTER);brand.setPadding(dp(2),dp(2),dp(2),dp(2));GradientDrawable brandBg=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{PANEL,CARD,BG});brandBg.setCornerRadius(dp(14));brand.setBackground(brandBg);android.widget.ImageView brandLogo=new android.widget.ImageView(this);// Keep the approved logo as a single bitmap asset; no custom drawing or text recoloring.
-        brandLogo.setImageResource(R.drawable.mtv_brand_logo);brandLogo.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);brandLogo.setAdjustViewBounds(true);brandLogo.setContentDescription("Logo MTv avec parabole et satellite");brand.addView(brandLogo,new LinearLayout.LayoutParams(-1,dp(78)));LinearLayout.LayoutParams brandParams=new LinearLayout.LayoutParams(-1,dp(86));brandParams.setMargins(dp(10),dp(10),dp(10),dp(9));sidebarShell.addView(brand,brandParams);
+        brandLogo.setImageResource(R.drawable.mtv_brand_logo);brandLogo.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);brandLogo.setAdjustViewBounds(true);brandLogo.setContentDescription("Logo MTv avec parabole et satellite");brand.addView(brandLogo,new LinearLayout.LayoutParams(-1,dp(58)));LinearLayout.LayoutParams brandParams=new LinearLayout.LayoutParams(-1,dp(66));brandParams.setMargins(dp(6),dp(6),dp(6),dp(6));sidebarShell.addView(brand,brandParams);
         sidebarScroll=new ScrollView(this);sidebarScroll.setFillViewport(true);sidebarScroll.setVerticalScrollBarEnabled(true);sidebarScroll.setScrollbarFadingEnabled(false);sidebarScroll.setSmoothScrollingEnabled(true);sidebarScroll.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);sidebarShell.addView(sidebarScroll,new LinearLayout.LayoutParams(-1,0,1f));
-        sidebar=column();sidebar.setPadding(dp(18),dp(8),dp(12),dp(14));sidebar.setBackgroundColor(PANEL);sidebarScroll.addView(sidebar,new ScrollView.LayoutParams(-1,-2));
+        sidebar=column();sidebar.setPadding(dp(9),dp(6),dp(6),dp(8));sidebar.setBackgroundColor(PANEL);sidebarScroll.addView(sidebar,new ScrollView.LayoutParams(-1,-2));
         addNavSectionLabel("DÉCOUVRIR");
         addNav("⌂   Accueil","ACCUEIL");addNav("▣   TV en direct","TV EN DIRECT");addNav("📻   Radio","RADIO");addNav("⚽   Sports","SPORTS");addNav("♫   Musique","MUSIQUE");addNav("▶   Films","FILMS");addNav("🎬   Cinéma","CINÉMA");addNav("▤   Séries","SÉRIES");addNav("🎭   Divertissement","DIVERTISSEMENT");addNav("▤   Actualités","INFOS");addNav("🎥   Documentaire","DOCUMENTAIRE");addNav("📰   Magazine","MAGAZINE");addNav("🧒   Jeunesse","JEUNESSE");addNav("💃   Novelas","NOVELAS");addNav("✦   Animés","ANIMÉS");addNav("🎓   Éducation","ÉDUCATION");addNav("🔬   Scientifique","SCIENCE & TECHNOLOGIE");addNav("✝   Religion","RELIGION");addNav("♡   Mes favoris","FAVORIS");addNav("◷   Historique","HISTORIQUE");addNav("▦   Guide TV","GUIDE TV");addNav("🌐   MiTv","MITV");addNav("🌐   AOXTv","MTV");addNav("🌐   WiTv","WITV");addNav("🌐   FrSTv","FRSTV");addNav("🌐   EpiXtv","EPI XTV");addNav("🌐   Braflix","BRAFLIX");
         View spacer=new View(this);sidebar.addView(spacer,new LinearLayout.LayoutParams(1,dp(12)));
         sourceLabel=text("SOURCE : M3U",10,CYAN,true);sourceLabel.setVisibility(View.GONE);sidebar.addView(sourceLabel,new LinearLayout.LayoutParams(-1,dp(28)));
         addNavSectionLabel("CONFIGURATION");
         addNav("⚙   Sources & paramètres","PARAMÈTRES");
-        content=column();content.setPadding(dp(25),dp(18),dp(25),dp(14));root.addView(content,new LinearLayout.LayoutParams(0,-1,1));
-        LinearLayout top=row();content.addView(top,new LinearLayout.LayoutParams(-1,dp(58)));
+        content=column();content.setPadding(dp(12),dp(8),dp(12),dp(8));root.addView(content,new LinearLayout.LayoutParams(0,-1,1));
+        LinearLayout top=row();content.addView(top,new LinearLayout.LayoutParams(-1,dp(48)));
         heading=text("",1,Color.TRANSPARENT,false);heading.setVisibility(View.GONE);top.addView(heading,new LinearLayout.LayoutParams(0,0));
-        search=new EditText(this);search.setId(View.generateViewId());search.setSingleLine(true);search.setTextSize(14);search.setHintTextColor(MUTED);search.setTextColor(Color.WHITE);search.setHint("⌕  Rechercher un contenu…");search.setPadding(dp(14),0,dp(14),0);search.setBackground(bg(CARD,12));top.addView(search,new LinearLayout.LayoutParams(0,dp(44),1f));
-        TextView voiceButton=text("🎙",22,Color.WHITE,true);voiceButton.setGravity(Gravity.CENTER);voiceButton.setContentDescription("Recherche vocale et assistant MTv");voiceButton.setFocusable(true);voiceButton.setClickable(true);voiceButton.setId(View.generateViewId());voiceButton.setBackground(bg(CARD,12));LinearLayout.LayoutParams voiceParams=new LinearLayout.LayoutParams(dp(48),dp(44));voiceParams.leftMargin=dp(8);top.addView(voiceButton,voiceParams);voiceButton.setNextFocusLeftId(search.getId());search.setNextFocusRightId(voiceButton.getId());voiceButton.setOnClickListener(v->requestVoiceSearch());voiceButton.setOnFocusChangeListener((v,focused)->{GradientDrawable d=bg(focused?PANEL:CARD,12);if(focused)d.setStroke(dp(2),FOCUS_GOLD);v.setBackground(d);});
+        search=new EditText(this);search.setId(View.generateViewId());search.setSingleLine(true);search.setTextSize(13);search.setHintTextColor(MUTED);search.setTextColor(Color.WHITE);search.setHint("⌕  Rechercher un contenu…");search.setPadding(dp(14),0,dp(14),0);search.setBackground(bg(CARD,12));top.addView(search,new LinearLayout.LayoutParams(0,dp(44),1f));
+        TextView voiceButton=text("🎙",22,Color.WHITE,true);voiceButton.setGravity(Gravity.CENTER);voiceButton.setContentDescription("Recherche vocale et assistant MTv");voiceButton.setFocusable(true);voiceButton.setClickable(true);voiceButton.setId(View.generateViewId());voiceButton.setBackground(bg(CARD,12));LinearLayout.LayoutParams voiceParams=new LinearLayout.LayoutParams(dp(42),dp(40));voiceParams.leftMargin=dp(8);top.addView(voiceButton,voiceParams);voiceButton.setNextFocusLeftId(search.getId());search.setNextFocusRightId(voiceButton.getId());voiceButton.setOnClickListener(v->requestVoiceSearch());voiceButton.setOnFocusChangeListener((v,focused)->{GradientDrawable d=bg(focused?PANEL:CARD,12);if(focused)d.setStroke(dp(2),FOCUS_GOLD);v.setBackground(d);});
         // Configure le focus D-pad uniquement après la création du champ de recherche.
         for(int i=0;i<sidebar.getChildCount();i++){
             View v=sidebar.getChildAt(i);
@@ -540,7 +542,7 @@ private String[] progressiveSearchTokens=new String[0];
         chipScroll.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
         chips=row();chips.setPadding(0,dp(12),0,dp(9));
         chipScroll.addView(chips,new HorizontalScrollView.LayoutParams(-2,-1));
-        content.addView(chipScroll,new LinearLayout.LayoutParams(-1,dp(54)));
+        content.addView(chipScroll,new LinearLayout.LayoutParams(-1,dp(46)));
         status=text("",12,MUTED,false);status.setVisibility(View.GONE);content.addView(status,new LinearLayout.LayoutParams(-1,dp(0)));
         playerArea=row();playerArea.setGravity(Gravity.TOP);content.addView(playerArea,new LinearLayout.LayoutParams(-1,0,1));
         catalogContainer=new FrameLayout(this);
@@ -1773,7 +1775,7 @@ private boolean matchesAny(String value,String... terms){
     }
     private void addHomeDateWeather(){
         LinearLayout strip=row();strip.setGravity(Gravity.CENTER_VERTICAL);strip.setPadding(dp(13),dp(5),dp(13),dp(5));strip.setBackground(bg(PANEL,11));
-        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,dp(48));params.bottomMargin=dp(9);list.addView(strip,params);
+        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,dp(40));params.bottomMargin=dp(6);list.addView(strip,params);
         TextView date=text("",11,Color.WHITE,true);strip.addView(date,new LinearLayout.LayoutParams(0,-1,1f));
         TextView weather=text(homeWeatherCachedText,14,0xFFFFC66A,true);weather.setGravity(Gravity.CENTER_VERTICAL|Gravity.RIGHT);weather.setMaxLines(1);weather.setSingleLine(true);strip.addView(weather,new LinearLayout.LayoutParams(-2,-1));
         Runnable clock=()->{if(!date.isAttachedToWindow())return;date.setText(new SimpleDateFormat("EEEE d MMMM • HH:mm",Locale.FRENCH).format(new Date()));mainHandler.postDelayed(()->{if(date.isAttachedToWindow())clockTick(date);},60000L);};
@@ -1792,18 +1794,18 @@ private boolean matchesAny(String value,String... terms){
     private void renderHome(){
         showLinearCatalog();if(list==null)return;list.removeAllViews();homeRailFocusCards.clear();
         if(chipScroll!=null)chipScroll.setVisibility(View.GONE);
-        LinearLayout hero=row();hero.setGravity(Gravity.CENTER_VERTICAL);GradientDrawable heroBg=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{PANEL,CARD,BG});heroBg.setCornerRadius(dp(18));hero.setBackground(heroBg);hero.setPadding(dp(18),dp(12),dp(15),dp(12));
-        LinearLayout.LayoutParams heroParams=new LinearLayout.LayoutParams(-1,dp(appearanceHeroHeight(138)));heroParams.bottomMargin=dp(10);list.addView(hero,heroParams);
+        LinearLayout hero=row();hero.setGravity(Gravity.CENTER_VERTICAL);GradientDrawable heroBg=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{PANEL,CARD,BG});heroBg.setCornerRadius(dp(18));hero.setBackground(heroBg);hero.setPadding(dp(12),dp(7),dp(10),dp(7));
+        LinearLayout.LayoutParams heroParams=new LinearLayout.LayoutParams(-1,dp(appearanceHeroHeight(104)));heroParams.bottomMargin=dp(10);list.addView(hero,heroParams);
         LinearLayout copy=column();copy.setGravity(Gravity.CENTER_VERTICAL);hero.addView(copy,new LinearLayout.LayoutParams(0,-1,1f));
-        TextView welcome=text("Bienvenue sur MTv",17,Color.WHITE,true);welcome.setMaxLines(1);copy.addView(welcome,new LinearLayout.LayoutParams(-1,dp(27)));
-        TextView welcomeHint=text("Vos chaînes et vos découvertes, réunies au même endroit.",10,0xFFB8C6D8,false);welcomeHint.setMaxLines(2);copy.addView(welcomeHint,new LinearLayout.LayoutParams(-1,dp(30)));
-        TextView live=text("▶  REGARDER LE DIRECT",10,0xFF1B1008,true);live.setId(View.generateViewId());live.setGravity(Gravity.CENTER);live.setBackground(bg(ACCENT,10));live.setTextColor(Color.BLACK);live.setFocusable(true);live.setClickable(true);LinearLayout.LayoutParams liveParams=new LinearLayout.LayoutParams(dp(174),dp(36));liveParams.topMargin=dp(5);copy.addView(live,liveParams);live.setOnFocusChangeListener((v,f)->stylePlayerButton((TextView)v,f));live.setOnClickListener(v->navigateTo("TV EN DIRECT"));
-        LinearLayout signalPanel=column();signalPanel.setGravity(Gravity.CENTER);hero.addView(signalPanel,new LinearLayout.LayoutParams(dp(116),-1));addSignalMeter(signalPanel,ACCENT);
+        TextView welcome=text("Bienvenue sur MTv Car",15,Color.WHITE,true);welcome.setMaxLines(1);copy.addView(welcome,new LinearLayout.LayoutParams(-1,dp(23)));
+        TextView welcomeHint=text("Télévision et divertissement en mobilité.",9,0xFFB8C6D8,false);welcomeHint.setMaxLines(2);copy.addView(welcomeHint,new LinearLayout.LayoutParams(-1,dp(22)));
+        TextView live=text("▶  REGARDER",10,0xFF1B1008,true);live.setId(View.generateViewId());live.setGravity(Gravity.CENTER);live.setBackground(bg(ACCENT,10));live.setTextColor(Color.BLACK);live.setFocusable(true);live.setClickable(true);LinearLayout.LayoutParams liveParams=new LinearLayout.LayoutParams(dp(142),dp(32));liveParams.topMargin=dp(5);copy.addView(live,liveParams);live.setOnFocusChangeListener((v,f)->stylePlayerButton((TextView)v,f));live.setOnClickListener(v->navigateTo("TV EN DIRECT"));
+        LinearLayout signalPanel=column();signalPanel.setGravity(Gravity.CENTER);hero.addView(signalPanel,new LinearLayout.LayoutParams(dp(78),-1));addSignalMeter(signalPanel,ACCENT);
         addHomeDateWeather();
         if(search!=null)search.setNextFocusDownId(live.getId());
-        TextView categoryHeading=text("✨",18,CYAN,true);categoryHeading.setId(View.generateViewId());categoryHeading.setFocusable(false);categoryHeading.setLetterSpacing(0.1f);list.addView(categoryHeading,new LinearLayout.LayoutParams(-1,dp(34)));
+        TextView categoryHeading=text("✨",18,CYAN,true);categoryHeading.setId(View.generateViewId());categoryHeading.setFocusable(false);categoryHeading.setLetterSpacing(0.1f);list.addView(categoryHeading,new LinearLayout.LayoutParams(-1,dp(27)));
         LinearLayout categoryGrid=column();list.addView(categoryGrid,new LinearLayout.LayoutParams(-1,-2));
-        String[][] quick=homeQuickCategories();int[] warm={ACCENT,CYAN,FOCUS_GOLD,PANEL};int cols=appearanceGridColumns();int tileHeight=appearanceTileHeight(78);boolean horizontalTiles="command".equals(appearanceLayout())||"split".equals(appearanceLayout())||"cards".equals(appearanceLayout());View previous=null;ArrayList<View> homeCategoryTiles=new ArrayList<>();LinearLayout categoryRow=null;
+        String[][] quick=homeQuickCategories();int[] warm={ACCENT,CYAN,FOCUS_GOLD,PANEL};int cols=4;int tileHeight=64;boolean horizontalTiles=true||"command".equals(appearanceLayout())||"split".equals(appearanceLayout())||"cards".equals(appearanceLayout());View previous=null;ArrayList<View> homeCategoryTiles=new ArrayList<>();LinearLayout categoryRow=null;
         for(String[] item:quick){if(!getHomeCategories().contains(item[2]))continue;int visibleIndex=homeCategoryTiles.size();if(visibleIndex%cols==0){categoryRow=row();LinearLayout.LayoutParams rowParams=new LinearLayout.LayoutParams(-1,dp(tileHeight));if(visibleIndex>0)rowParams.topMargin=dp("cinema".equals(appearanceLayout())||"focus".equals(appearanceLayout())?12:7);categoryGrid.addView(categoryRow,rowParams);previous=null;}
             LinearLayout tile=horizontalTiles?row():column();tile.setId(View.generateViewId());tile.setGravity(Gravity.CENTER);tile.setPadding(dp(7),dp(5),dp(7),dp(5));GradientDrawable tileBg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{warm[visibleIndex%warm.length],PANEL});tileBg.setCornerRadius(dp("gallery".equals(appearanceLayout())?17:12));tile.setBackground(tileBg);tile.setFocusable(true);tile.setClickable(true);
             LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,dp(tileHeight),1f);if(visibleIndex%cols!=cols-1)tp.rightMargin=dp("compact".equals(appearanceLayout())||"panorama".equals(appearanceLayout())?4:8);categoryRow.addView(tile,tp);
