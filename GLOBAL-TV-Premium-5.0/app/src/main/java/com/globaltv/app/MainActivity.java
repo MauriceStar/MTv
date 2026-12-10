@@ -2901,23 +2901,6 @@ private boolean matchesAny(String value,String... terms){
             settings.setSupportZoom(false);settings.setBuiltInZoomControls(false);settings.setDisplayZoomControls(false);
             if(android.os.Build.VERSION.SDK_INT>=23)settings.setOffscreenPreRaster(false);
             mtvWebView.setWebViewClient(new WebViewClient(){
-                @Override public boolean onRenderProcessGone(WebView view,android.webkit.RenderProcessGoneDetail detail){
-                    if(view!=mtvWebView)return true;
-                    final String retryUrl=activeWebUrl;
-                    android.util.Log.e("MTv-WebView","Web renderer exited; recovering current page");
-                    try{if(view.getParent() instanceof ViewGroup)((ViewGroup)view.getParent()).removeView(view);view.destroy();}catch(Exception ignored){}
-                    mtvWebView=null;
-                    if(!webRendererRecoveryPending){
-                        webRendererRecoveryPending=true;
-                        mainHandler.postDelayed(()->{
-                            webRendererRecoveryPending=false;
-                            if(!destroyed&&!isFinishing()&&isWebSection(section)&&retryUrl!=null&&retryUrl.equals(activeWebUrl))showSiteWebView(retryUrl);
-                        },900L);
-                    }else{
-                        Toast.makeText(MainActivity.this,"Le moteur de cette page Web s’est arrêté. Réessaie d’ouvrir la rubrique.",Toast.LENGTH_LONG).show();
-                    }
-                    return true;
-                }
                 @Override public boolean shouldOverrideUrlLoading(WebView view,android.webkit.WebResourceRequest request){
                     if(request==null||!request.isForMainFrame())return false;
                     String target=request.getUrl()==null?"":request.getUrl().toString();
@@ -2946,21 +2929,23 @@ private boolean matchesAny(String value,String... terms){
                 @Override public void onReceivedHttpError(WebView view,android.webkit.WebResourceRequest request,android.webkit.WebResourceResponse response){super.onReceivedHttpError(view,request,response);if(request.isForMainFrame()&&response.getStatusCode()>=400)postUi(()->Toast.makeText(MainActivity.this,"Erreur Web HTTP "+response.getStatusCode(),Toast.LENGTH_LONG).show());}
                 @Override public boolean onRenderProcessGone(WebView view,android.webkit.RenderProcessGoneDetail detail){
                     if(view==mtvWebView){
-                        android.util.Log.e("MTv-WebView","Web renderer exited; isolating WebView to protect the app. crashed="+(detail!=null&&detail.didCrash()));
+                        final String retryUrl=activeWebUrl;
+                        android.util.Log.e("MTv-WebView","Web renderer exited; recreating isolated WebView. crashed="+(detail!=null&&detail.didCrash()));
                         if(webCustomView!=null)hideWebCustomView();
                         if(webContainer!=null&&webContainer.getParent()==content)content.removeView(webContainer);
                         mtvWebView=null;
                         if(webContainer!=null){webContainer.removeAllViews();webContainer=null;}
                         try{view.destroy();}catch(Exception ignored){}
-                        postUi(()->{
-                            if(isWebSection(section)){
-                                Toast.makeText(MainActivity.this,"Le lecteur Web s'est arrêté. Retour à l'accueil pour protéger l'application.",Toast.LENGTH_LONG).show();
-                                navigateTo("ACCUEIL");
-                            }
-                        });
-                    }else{
-                        try{view.destroy();}catch(Exception ignored){}
-                    }
+                        if(!webRendererRecoveryPending){
+                            webRendererRecoveryPending=true;
+                            postUi(()->mainHandler.postDelayed(()->{
+                                webRendererRecoveryPending=false;
+                                if(!destroyed&&!isFinishing()&&isWebSection(section)&&retryUrl!=null&&retryUrl.equals(activeWebUrl))showSiteWebView(retryUrl);
+                            },900L));
+                        }else{
+                            postUi(()->Toast.makeText(MainActivity.this,"Le moteur Web s'est arrêté deux fois. Retour à l'accueil conseillé.",Toast.LENGTH_LONG).show());
+                        }
+                    }else{try{view.destroy();}catch(Exception ignored){}}
                     return true;
                 }
             });
