@@ -398,10 +398,25 @@ private String[] progressiveSearchTokens=new String[0];
     private void configureMemoryBudget(){
         ActivityManager am=(ActivityManager)getSystemService(ACTIVITY_SERVICE);
         int memoryClass=am!=null?am.getMemoryClass():128;
-        boolean lowRam=am!=null && am.isLowRamDevice();
-        if(lowRam || memoryClass<=128) maxRenderItems=45;
-        else if(memoryClass<=256) maxRenderItems=80;
-        else if(memoryClass<=384) maxRenderItems=120;
+        boolean lowRam=am!=null&&am.isLowRamDevice();
+        if(isCarEdition()){
+            // Les autoradios annoncés à 2 Go ont souvent un heap Android très réduit.
+            // Limiter le premier lot de vues évite les pics mémoire sans réduire le catalogue complet.
+            long physicalRam=0L;
+            try{
+                ActivityManager.MemoryInfo info=new ActivityManager.MemoryInfo();
+                if(am!=null){am.getMemoryInfo(info);physicalRam=info.totalMem;}
+            }catch(RuntimeException memoryError){
+                android.util.Log.w("MTv-Memory","Unable to read physical RAM for car profile",memoryError);
+            }
+            if(lowRam||(physicalRam>0L&&physicalRam<=3L*1024L*1024L*1024L)||memoryClass<=128)maxRenderItems=48;
+            else if((physicalRam>0L&&physicalRam<=4L*1024L*1024L*1024L)||memoryClass<=256)maxRenderItems=64;
+            else maxRenderItems=96;
+            return;
+        }
+        if(lowRam||memoryClass<=128)maxRenderItems=45;
+        else if(memoryClass<=256)maxRenderItems=80;
+        else if(memoryClass<=384)maxRenderItems=120;
         else maxRenderItems=180;
         // Les TV Box ont souvent un CPU/IO plus lent que les téléphones malgré une RAM élevée : limiter le premier rendu, pas le catalogue complet.
         if(isTelevisionDevice())maxRenderItems=Math.min(maxRenderItems,64);
