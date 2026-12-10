@@ -20,17 +20,23 @@ public final class PlaybackDiagnostics {
     private PlaybackDiagnostics() { }
 
     public static void record(Context context, int code, String host, String exceptionType) {
+        record(context, code, host, exceptionType, "");
+    }
+
+    public static void record(Context context, int code, String host, String exceptionType, String detail) {
         if (context == null) return;
         SharedPreferences prefs = context.getApplicationContext()
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String category = categoryFor(code);
         String safeHost = clean(host, 80);
         String safeType = clean(exceptionType, 80);
+        String safeDetail = clean(detail, 120);
         String timestamp = new SimpleDateFormat("dd/MM HH:mm:ss", Locale.getDefault())
             .format(new Date());
         String event = timestamp + " • " + category + " • code " + code
             + " • " + (safeHost.isEmpty() ? "hôte inconnu" : safeHost)
-            + " • " + (safeType.isEmpty() ? "erreur inconnue" : safeType);
+            + " • " + (safeType.isEmpty() ? "erreur inconnue" : safeType)
+            + (safeDetail.isEmpty() ? "" : " • " + safeDetail);
 
         ArrayList<String> events = new ArrayList<>();
         String previous = prefs.getString(EVENTS, "");
@@ -51,6 +57,7 @@ public final class PlaybackDiagnostics {
             .putString(EVENTS, joined.toString())
             .putString("smart_repair_last_category", category)
             .putString("smart_repair_last_event", event)
+            .putString("smart_repair_last_error_detail", safeDetail)
             .putLong("smart_repair_last_at", System.currentTimeMillis());
         String countKey = "smart_repair_count_" + category.toLowerCase(Locale.ROOT)
             .replace(' ', '_').replace('/', '_');
@@ -100,6 +107,8 @@ public final class PlaybackDiagnostics {
         StringBuilder report = new StringBuilder();
         report.append("Dernier incident : ").append(when).append('\n');
         report.append("Catégorie : ").append(prefs.getString("smart_repair_last_category", "Inconnue")).append('\n');
+        String errorDetail=prefs.getString("smart_repair_last_error_detail","");
+        if(errorDetail!=null&&!errorDetail.isEmpty())report.append("Détail technique : ").append(errorDetail).append('\n');
         report.append("Appareil : ").append(prefs.getString("smart_repair_device", "Non renseigné")).append('\n');
         report.append("Carte / matériel : ").append(prefs.getString("smart_repair_device_hardware", "Non renseigné")).append('\n');
         report.append("ABI processeur : ").append(prefs.getString("smart_repair_device_abis", "Non renseignées")).append('\n');
