@@ -307,6 +307,12 @@ private String[] progressiveSearchTokens=new String[0];
     // Reprises réseau bornées par flux pour éviter les boucles de préparation.
     private final Map<String,Integer> transientRetryAttempts=new HashMap<>();
     private Runnable pendingPlaybackRetry;
+    // Reprise unique après retour d'un réseau réellement validé par Android.
+    private boolean networkRecoveryPending=false;
+    private boolean networkRecoveryAttempted=false;
+    private String networkRecoveryUrl="";
+    private android.net.ConnectivityManager.NetworkCallback carNetworkCallback;
+    private android.net.ConnectivityManager registeredNetworkManager;
     // Surveillance légère des images réellement rendues (pas seulement de la position audio).
     private Runnable videoFreezeWatchdog;
     private boolean activityStarted=false;
@@ -1659,6 +1665,71 @@ private boolean matchesAny(String value,String... terms){
             return active==null||manager==null?null:manager.getNetworkCapabilities(active);
         }catch(Exception ignored){return null;}
     }
+    private void registerCarNetworkMonitor(){
+        if(registeredNetworkManager!=null)return;
+        try{
+            android.net.ConnectivityManager manager=(android.net.ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
+            if(manager==null)return;
+            android.net.ConnectivityManager.NetworkCallback callback=new android.net.ConnectivityManager.NetworkCallback(){
+                @Override public void onLost(android.net.Network network){
+                    if(destroyed)return;
+                    postUi(()->{
+                        if(player==null)return;
+                        MediaEntry entry=currentEntry;
+                        if(entry!=null&&entry.url!=null){
+                            networkRecoveryPending=true;
+                            networkRecoveryAttempted=false;
+                            networkRecoveryUrl=entry.url;
+                            if(status!=null)status.setText("Connexion perdue • attente du réseau…");
+                        }
+                    });
+                }
+                @Override public void onCapabilitiesChanged(android.net.Network network,android.net.NetworkCapabilities caps){
+                    if(caps!=null&&caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                        &&caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)){
+                        postUi(()->recoverCarPlaybackAfterNetwork());
+                    }
+                }
+            };
+            manager.registerDefaultNetworkCallback(callback);
+            registeredNetworkManager=manager;
+            carNetworkCallback=callback;
+        }catch(Exception networkError){
+            android.util.Log.w("MTv-Network","Network monitor unavailable; bounded player retries remain active",networkError);
+        }
+    }
+    private void unregisterCarNetworkMonitor(){
+        android.net.ConnectivityManager manager=registeredNetworkManager;
+        android.net.ConnectivityManager.NetworkCallback callback=carNetworkCallback;
+        registeredNetworkManager=null;carNetworkCallback=null;
+        if(manager!=null&&callback!=null){
+            try{manager.unregisterNetworkCallback(callback);}
+            catch(Exception networkError){android.util.Log.w("MTv-Network","Unable to unregister network monitor",networkError);}
+        }
+    }
+    private void recoverCarPlaybackAfterNetwork(){
+        if(!networkRecoveryPending||networkRecoveryAttempted||!activityStarted||destroyed||!isNetworkConnected()||player==null)return;
+        ExoPlayer target=player;
+        MediaEntry entry=currentEntry;
+        String expectedUrl=networkRecoveryUrl;
+        if(entry==null||entry.url==null||!expectedUrl.equals(entry.url))return;
+        int index=target.getCurrentMediaItemIndex();
+        if(index<0)return;
+        networkRecoveryAttempted=true;
+        networkRecoveryPending=false;
+        mainHandler.postDelayed(()->{
+            if(destroyed||!activityStarted||player!=target||currentEntry==null||!expectedUrl.equals(currentEntry.url)||!isNetworkConnected())return;
+            try{
+                target.seekToDefaultPosition(index);
+                target.prepare();
+                target.play();
+                android.util.Log.i("MTv-Network","One bounded playback recovery attempted after validated network restoration");
+                if(status!=null)status.setText("Connexion rétablie • reprise du flux…");
+            }catch(RuntimeException retryError){
+                android.util.Log.w("MTv-Network","Playback recovery after network restoration failed safely",retryError);
+            }
+        },1200L);
+    }
     private boolean isNetworkConnected(){
         android.net.NetworkCapabilities caps=getActiveNetworkCapabilities();
         return caps!=null&&caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
@@ -2478,7 +2549,7 @@ private boolean matchesAny(String value,String... terms){
                 @Override public void onPlaybackStateChanged(int state){
                     if(player!=activePlayer||destroyed||isFinishing()||isDestroyed())return;
                     try{
-                        if(state==Player.STATE_READY){long readyAt=SystemClock.elapsedRealtime();if(playerPrepareStartedAt>0L){PerformanceDiagnostics.record(MainActivity.this,"Préparation lecteur",readyAt-playerPrepareStartedAt,io.getQueue().size());playerPrepareStartedAt=0L;}if(playerBufferingStartedAt>0L){PerformanceDiagnostics.record(MainActivity.this,"Tampon vidéo",readyAt-playerBufferingStartedAt,io.getQueue().size());playerBufferingStartedAt=0L;}consecutiveAutoSkipFailures=0;MediaEntry playing=currentEntry;String readyUrl=playing==null?c.url:playing.url;recordSuccessfulStream(readyUrl);if(playing!=null&&countedWatchUrls.add(readyUrl))recordManualWatch(playing);}
+                        if(state==Player.STATE_READY){long readyAt=SystemClock.elapsedRealtime();if(playerPrepareStartedAt>0L){PerformanceDiagnostics.record(MainActivity.this,"Préparation lecteur",readyAt-playerPrepareStartedAt,io.getQueue().size());playerPrepareStartedAt=0L;}if(playerBufferingStartedAt>0L){PerformanceDiagnostics.record(MainActivity.this,"Tampon vidéo",readyAt-playerBufferingStartedAt,io.getQueue().size());playerBufferingStartedAt=0L;}consecutiveAutoSkipFailures=0;networkRecoveryPending=false;networkRecoveryAttempted=false;networkRecoveryUrl="";MediaEntry playing=currentEntry;String readyUrl=playing==null?c.url:playing.url;recordSuccessfulStream(readyUrl);if(playing!=null&&countedWatchUrls.add(readyUrl))recordManualWatch(playing);}
                         else if(state==Player.STATE_BUFFERING&&playerBufferingStartedAt==0L){playerBufferingStartedAt=SystemClock.elapsedRealtime();}
                         else if(state==Player.STATE_ENDED){clearPlaybackPosition(currentEntry);}
                     }catch(RuntimeException callbackError){android.util.Log.w("MTv-Player","Playback state callback isolated",callbackError);}
@@ -2506,6 +2577,15 @@ private boolean matchesAny(String value,String... terms){
                         if(failedIndex<0||failedIndex>=queue.size()||!failedUrl.equals(queue.get(failedIndex).url)){
                             failedIndex=-1;
                             for(int i=0;i<queue.size();i++)if(failedUrl.equals(queue.get(i).url)){failedIndex=i;break;}
+                        }
+                        if(!isNetworkConnected()&&failedIndex>=0){
+                            networkRecoveryPending=true;
+                            networkRecoveryAttempted=false;
+                            networkRecoveryUrl=failedUrl;
+                            if(pendingPlaybackRetry!=null){mainHandler.removeCallbacks(pendingPlaybackRetry);pendingPlaybackRetry=null;}
+                            if(status!=null)status.setText("Connexion indisponible • MTv Car attend le retour du réseau.");
+                            android.util.Log.i("MTv-Network","Playback retry paused while internet is unavailable");
+                            return;
                         }
                         int retryAttempt=transientRetryAttempts.containsKey(failedUrl)?transientRetryAttempts.get(failedUrl):0;
                         if(isTransientPlaybackError(e.errorCode)&&retryAttempt<2&&failedIndex>=0){
@@ -3728,10 +3808,10 @@ private boolean matchesAny(String value,String... terms){
         catch(Exception memoryError){android.util.Log.w("MTv-Memory","Emergency image cache trim failed",memoryError);}
     }
     @Override protected void onPause(){try{savePlaybackPosition();}catch(RuntimeException saveError){android.util.Log.w("MTv-Lifecycle","Unable to checkpoint playback on pause",saveError);}super.onPause();}
-    @Override protected void onStart(){super.onStart();activityStarted=true;if(player!=null)startVideoFreezeWatchdog(player);if(resumePlaybackOnStart&&player!=null){resumePlaybackOnStart=false;if(resumePlaybackNeedsPrepare){resumePlaybackNeedsPrepare=false;try{player.prepare();}catch(RuntimeException resumeError){android.util.Log.w("MTv-Player","Unable to resume deferred playback preparation",resumeError);}}try{player.play();}catch(RuntimeException resumeError){android.util.Log.w("MTv-Player","Playback resume skipped after lifecycle change",resumeError);}}if(isWebSection(section)&&mtvWebView!=null){try{mtvWebView.onResume();mtvWebView.resumeTimers();}catch(Exception webError){android.util.Log.w("MTv-WebView","Unable to resume WebView",webError);}}if(playbackSaveRunnable!=null)mainHandler.postDelayed(playbackSaveRunnable,15000L);}
-    @Override protected void onStop(){super.onStop();activityStarted=false;stopVideoFreezeWatchdog();if(playbackSaveRunnable!=null)mainHandler.removeCallbacks(playbackSaveRunnable);if(webCustomView!=null)hideWebCustomView();if(mtvWebView!=null){try{mtvWebView.onPause();mtvWebView.pauseTimers();}catch(Exception webError){android.util.Log.w("MTv-WebView","Unable to pause WebView",webError);}}if(isWebSection(section))navigateTo("ACCUEIL");if(player!=null){boolean shouldResume=false;try{shouldResume=player.getPlayWhenReady();}catch(RuntimeException stateError){android.util.Log.w("MTv-Lifecycle","Unable to read player state while stopping",stateError);}if(pendingPlaybackRetry!=null){mainHandler.removeCallbacks(pendingPlaybackRetry);pendingPlaybackRetry=null;resumePlaybackNeedsPrepare=shouldResume;}resumePlaybackOnStart=shouldResume;try{savePlaybackPosition();}catch(RuntimeException saveError){android.util.Log.w("MTv-Lifecycle","Unable to save playback state during backgrounding",saveError);}try{player.pause();}catch(RuntimeException pauseError){android.util.Log.w("MTv-Lifecycle","Unable to pause player during backgrounding",pauseError);}}}
+    @Override protected void onStart(){super.onStart();activityStarted=true;registerCarNetworkMonitor();if(networkRecoveryPending)recoverCarPlaybackAfterNetwork();if(player!=null)startVideoFreezeWatchdog(player);if(resumePlaybackOnStart&&player!=null){resumePlaybackOnStart=false;if(resumePlaybackNeedsPrepare){resumePlaybackNeedsPrepare=false;try{player.prepare();}catch(RuntimeException resumeError){android.util.Log.w("MTv-Player","Unable to resume deferred playback preparation",resumeError);}}try{player.play();}catch(RuntimeException resumeError){android.util.Log.w("MTv-Player","Playback resume skipped after lifecycle change",resumeError);}}if(isWebSection(section)&&mtvWebView!=null){try{mtvWebView.onResume();mtvWebView.resumeTimers();}catch(Exception webError){android.util.Log.w("MTv-WebView","Unable to resume WebView",webError);}}if(playbackSaveRunnable!=null)mainHandler.postDelayed(playbackSaveRunnable,15000L);}
+    @Override protected void onStop(){super.onStop();activityStarted=false;unregisterCarNetworkMonitor();stopVideoFreezeWatchdog();if(playbackSaveRunnable!=null)mainHandler.removeCallbacks(playbackSaveRunnable);if(webCustomView!=null)hideWebCustomView();if(mtvWebView!=null){try{mtvWebView.onPause();mtvWebView.pauseTimers();}catch(Exception webError){android.util.Log.w("MTv-WebView","Unable to pause WebView",webError);}}if(isWebSection(section))navigateTo("ACCUEIL");if(player!=null){boolean shouldResume=false;try{shouldResume=player.getPlayWhenReady();}catch(RuntimeException stateError){android.util.Log.w("MTv-Lifecycle","Unable to read player state while stopping",stateError);}if(pendingPlaybackRetry!=null){mainHandler.removeCallbacks(pendingPlaybackRetry);pendingPlaybackRetry=null;resumePlaybackNeedsPrepare=shouldResume;}resumePlaybackOnStart=shouldResume;try{savePlaybackPosition();}catch(RuntimeException saveError){android.util.Log.w("MTv-Lifecycle","Unable to save playback state during backgrounding",saveError);}try{player.pause();}catch(RuntimeException pauseError){android.util.Log.w("MTv-Lifecycle","Unable to pause player during backgrounding",pauseError);}}}
     @Override protected void onDestroy(){
-        destroyed=true;catalogRequestId++;m3uLoadRequestId++;m3uCatalogLoading=false;progressiveCategoryScanGeneration++;pendingProgressiveCategorySection="";mtvPlaylistRequestId++;epgRequestId++;if(pendingSearch!=null)mainHandler.removeCallbacks(pendingSearch);
+        destroyed=true;unregisterCarNetworkMonitor();catalogRequestId++;m3uLoadRequestId++;m3uCatalogLoading=false;progressiveCategoryScanGeneration++;pendingProgressiveCategorySection="";mtvPlaylistRequestId++;epgRequestId++;if(pendingSearch!=null)mainHandler.removeCallbacks(pendingSearch);
         if(webCustomView!=null)hideWebCustomView();
         for(WebView popup:new HashSet<>(webPopupViews)){try{popup.stopLoading();popup.destroy();}catch(Exception ignored){}}webPopupViews.clear();
         if(mtvWebView!=null){try{mtvWebView.stopLoading();mtvWebView.loadUrl("about:blank");mtvWebView.clearHistory();if(mtvWebView.getParent() instanceof ViewGroup)((ViewGroup)mtvWebView.getParent()).removeView(mtvWebView);mtvWebView.destroy();}catch(Exception ignored){}mtvWebView=null;}
