@@ -291,6 +291,7 @@ private String[] progressiveSearchTokens=new String[0];
     private WebView mtvWebView;
     private final Set<WebView> webPopupViews=new HashSet<>();
     private String activeWebUrl="";
+    private boolean webRendererRecoveryPending;
     private long webPageLoadStartedAt=0L;
     private long playerPrepareStartedAt=0L,playerBufferingStartedAt=0L;
     private long lastWebBackAt=0L;
@@ -499,11 +500,11 @@ private String[] progressiveSearchTokens=new String[0];
 
     private void buildUi(){
         root=row();root.setBackgroundColor(BG);setContentView(root);
-        sidebarShell=column();sidebarShell.setBackgroundColor(0xFF10151D);root.addView(sidebarShell,new LinearLayout.LayoutParams(dp(220),-1));
-        LinearLayout brand=row();brand.setGravity(Gravity.CENTER);brand.setPadding(dp(2),dp(2),dp(2),dp(2));GradientDrawable brandBg=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{0xFF101827,0xFF1A2436,0xFF101827});brandBg.setCornerRadius(dp(14));brand.setBackground(brandBg);android.widget.ImageView brandLogo=new android.widget.ImageView(this);// Keep the approved logo as a single bitmap asset; no custom drawing or text recoloring.
+        sidebarShell=column();sidebarShell.setBackgroundColor(PANEL);root.addView(sidebarShell,new LinearLayout.LayoutParams(dp(220),-1));
+        LinearLayout brand=row();brand.setGravity(Gravity.CENTER);brand.setPadding(dp(2),dp(2),dp(2),dp(2));GradientDrawable brandBg=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{PANEL,CARD,BG});brandBg.setCornerRadius(dp(14));brand.setBackground(brandBg);android.widget.ImageView brandLogo=new android.widget.ImageView(this);// Keep the approved logo as a single bitmap asset; no custom drawing or text recoloring.
         brandLogo.setImageResource(R.drawable.mtv_brand_logo);brandLogo.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);brandLogo.setAdjustViewBounds(true);brandLogo.setContentDescription("Logo MTv avec parabole et satellite");brand.addView(brandLogo,new LinearLayout.LayoutParams(-1,dp(78)));LinearLayout.LayoutParams brandParams=new LinearLayout.LayoutParams(-1,dp(86));brandParams.setMargins(dp(10),dp(10),dp(10),dp(9));sidebarShell.addView(brand,brandParams);
         sidebarScroll=new ScrollView(this);sidebarScroll.setFillViewport(true);sidebarScroll.setVerticalScrollBarEnabled(true);sidebarScroll.setScrollbarFadingEnabled(false);sidebarScroll.setSmoothScrollingEnabled(true);sidebarScroll.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);sidebarShell.addView(sidebarScroll,new LinearLayout.LayoutParams(-1,0,1f));
-        sidebar=column();sidebar.setPadding(dp(18),dp(8),dp(12),dp(14));sidebar.setBackgroundColor(0xFF100D08);sidebarScroll.addView(sidebar,new ScrollView.LayoutParams(-1,-2));
+        sidebar=column();sidebar.setPadding(dp(18),dp(8),dp(12),dp(14));sidebar.setBackgroundColor(PANEL);sidebarScroll.addView(sidebar,new ScrollView.LayoutParams(-1,-2));
         addNavSectionLabel("DÉCOUVRIR");
         addNav("⌂   Accueil","ACCUEIL");addNav("▣   TV en direct","TV EN DIRECT");addNav("📻   Radio","RADIO");addNav("⚽   Sports","SPORTS");addNav("♫   Musique","MUSIQUE");addNav("▶   Films","FILMS");addNav("🎬   Cinéma","CINÉMA");addNav("▤   Séries","SÉRIES");addNav("🎭   Divertissement","DIVERTISSEMENT");addNav("▤   Actualités","INFOS");addNav("🎥   Documentaire","DOCUMENTAIRE");addNav("📰   Magazine","MAGAZINE");addNav("🧒   Jeunesse","JEUNESSE");addNav("💃   Novelas","NOVELAS");addNav("✦   Animés","ANIMÉS");addNav("🎓   Éducation","ÉDUCATION");addNav("🔬   Scientifique","SCIENCE & TECHNOLOGIE");addNav("✝   Religion","RELIGION");addNav("♡   Mes favoris","FAVORIS");addNav("◷   Historique","HISTORIQUE");addNav("▦   Guide TV","GUIDE TV");addNav("🌐   MiTv","MITV");addNav("🌐   AOXTv","MTV");addNav("🌐   WiTv","WITV");addNav("🌐   FrSTv","FRSTV");addNav("🌐   EpiXtv","EPI XTV");addNav("🌐   Braflix","BRAFLIX");
         View spacer=new View(this);sidebar.addView(spacer,new LinearLayout.LayoutParams(1,dp(12)));
@@ -636,7 +637,7 @@ private String[] progressiveSearchTokens=new String[0];
     private void addNav(String label,String target){TextView v=text(label,14,0xFFD9E1F2,true);v.setPadding(dp(13),0,dp(8),0);v.setId(View.generateViewId());v.setFocusable(true);v.setClickable(true);v.setBackground(bg(0x00172035,10));navViews.put(target,v);
         v.setOnFocusChangeListener((view,hasFocus)->refreshNavStyle(target,hasFocus));
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(47));p.bottomMargin=dp(3);sidebar.addView(v,p);v.setOnClickListener(w->navigateTo(target));refreshNavStyle(target,v.hasFocus());}
-    private void refreshNavStyle(String target,boolean focused){TextView v=navViews.get(target);if(v==null)return;boolean selected=section.equals(target);if(focused){GradientDrawable d=bg(FOCUS_GOLD,10);d.setStroke(dp(3),FOCUS_RED);v.setBackground(d);v.setTextColor(0xFF071326);}else if(selected){GradientDrawable d=bg(ACCENT,10);d.setStroke(dp(2),FOCUS_GOLD);v.setBackground(d);v.setTextColor(Color.WHITE);}else{v.setBackground(bg(0x00172035,10));v.setTextColor(0xFFD9E1F2);}}
+    private void refreshNavStyle(String target,boolean focused){TextView v=navViews.get(target);if(v==null)return;boolean selected=section.equals(target);if(focused){GradientDrawable d=bg(FOCUS_GOLD,10);d.setStroke(dp(3),FOCUS_RED);v.setBackground(d);v.setTextColor(0xFF071326);}else if(selected){GradientDrawable d=bg(ACCENT,10);d.setStroke(dp(2),FOCUS_GOLD);v.setBackground(d);v.setTextColor(Color.WHITE);}else{v.setBackground(bg(PANEL,10));v.setTextColor(Color.WHITE);}}
     private void refreshAllNavStyles(){for(String target:navViews.keySet())refreshNavStyle(target,navViews.get(target).hasFocus());}
     private void navigateTo(String target){
  if(PROFILE_CHILD.equals(activeProfile)&&isAdultWebSection(target)){Toast.makeText(this,"Cette rubrique est réservée au profil Adulte.",Toast.LENGTH_LONG).show();return;}
@@ -2359,14 +2360,15 @@ private boolean matchesAny(String value,String... terms){
             recordDevicePlaybackSnapshot();savePlaybackPosition();releasePlayer();currentEntry=c;
             androidx.media3.exoplayer.DefaultRenderersFactory renderersFactory=new androidx.media3.exoplayer.DefaultRenderersFactory(getApplicationContext()).setEnableDecoderFallback(true);
             // Limite la mémoire tampon sur les TV Box modestes sans supprimer la marge nécessaire aux flux instables.
+            boolean televisionPlayback=isTelevisionDevice();
             androidx.media3.exoplayer.LoadControl loadControl=new androidx.media3.exoplayer.DefaultLoadControl.Builder()
-                    .setBufferDurationsMs(10000,30000,1000,2500)
-                    .setTargetBufferBytes(16*1024*1024)
+                    .setBufferDurationsMs(televisionPlayback?8000:10000,televisionPlayback?24000:30000,1000,televisionPlayback?1800:2500)
+                    .setTargetBufferBytes(televisionPlayback?8*1024*1024:16*1024*1024)
                     .setPrioritizeTimeOverSizeThresholds(true)
                     .build();
             player=new ExoPlayer.Builder(getApplicationContext(),renderersFactory).setLoadControl(loadControl).build();
             // Sur Android TV, éviter de solliciter inutilement les décodeurs/GPU avec des rendus 4K sur les box dont les capacités sont inconnues.
-            if(isTelevisionDevice())player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon().setMaxVideoSize(1920,1080).build());
+            if(televisionPlayback)player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon().setMaxVideoSize(1920,1080).build());
             playerView=new PlayerView(this);playerView.setPlayer(player);playerView.setUseController(true);playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_ZOOM);playerView.setBackgroundColor(Color.BLACK);
             GestureDetector playerGestures=new GestureDetector(this,new GestureDetector.SimpleOnGestureListener(){@Override public boolean onDown(android.view.MotionEvent e){return true;}@Override public boolean onDoubleTap(android.view.MotionEvent e){togglePlayerExpanded();return true;}});playerView.setOnTouchListener((v,event)->{playerGestures.onTouchEvent(event);return false;});
             playerToolbar=column();playerToolbar.setGravity(Gravity.CENTER);playerToolbar.setPadding(0,dp(3),0,dp(3));
@@ -2892,6 +2894,23 @@ private boolean matchesAny(String value,String... terms){
             settings.setSupportZoom(false);settings.setBuiltInZoomControls(false);settings.setDisplayZoomControls(false);
             if(android.os.Build.VERSION.SDK_INT>=23)settings.setOffscreenPreRaster(false);
             mtvWebView.setWebViewClient(new WebViewClient(){
+                @Override public boolean onRenderProcessGone(WebView view,android.webkit.RenderProcessGoneDetail detail){
+                    if(view!=mtvWebView)return true;
+                    final String retryUrl=activeWebUrl;
+                    android.util.Log.e("MTv-WebView","Web renderer exited; recovering current page");
+                    try{if(view.getParent() instanceof ViewGroup)((ViewGroup)view.getParent()).removeView(view);view.destroy();}catch(Exception ignored){}
+                    mtvWebView=null;
+                    if(!webRendererRecoveryPending){
+                        webRendererRecoveryPending=true;
+                        mainHandler.postDelayed(()->{
+                            webRendererRecoveryPending=false;
+                            if(!destroyed&&!isFinishing()&&isWebSection(section)&&retryUrl!=null&&retryUrl.equals(activeWebUrl))showSiteWebView(retryUrl);
+                        },900L);
+                    }else{
+                        Toast.makeText(MainActivity.this,"Le moteur de cette page Web s’est arrêté. Réessaie d’ouvrir la rubrique.",Toast.LENGTH_LONG).show();
+                    }
+                    return true;
+                }
                 @Override public boolean shouldOverrideUrlLoading(WebView view,android.webkit.WebResourceRequest request){
                     if(request==null||!request.isForMainFrame())return false;
                     String target=request.getUrl()==null?"":request.getUrl().toString();
@@ -3129,8 +3148,8 @@ private boolean matchesAny(String value,String... terms){
                 ed.apply();renderList();
             }).show();
     }
-    private static final String[] APPEARANCE_THEME_IDS={"obsidian","neon","cyber","arctic","matrix","solar","crimson","titanium","ocean","aurora"};
-    private static final String[] APPEARANCE_THEME_NAMES={"Obsidienne Or","Neon Arena","Cyber Pulse","Arctic Pulse","Emerald Matrix","Solar Flare","Crimson Edge","Titanium","Oceanic Deep","Aurora X"};
+    private static final String[] APPEARANCE_THEME_IDS={"obsidian","neon","cyber","arctic","matrix","solar","crimson","titanium","ocean","aurora","violet","ruby","ice","copper","stealth","toxic","sakura","midnight","sapphire","platinum"};
+    private static final String[] APPEARANCE_THEME_NAMES={"Obsidienne Or","Neon Arena","Cyber Pulse","Arctic Pulse","Emerald Matrix","Solar Flare","Crimson Edge","Titanium","Oceanic Deep","Aurora X","Violet Nova","Ruby Storm","Glacier","Copper Luxe","Stealth Black","Toxic Reactor","Sakura","Midnight Blue","Sapphire Glow","Platinum"};
     private static final int[][] APPEARANCE_PALETTES={
         {0xFF080706,0xFF17130F,0xFF241C15,0xFFB5A18B,0xFFB98532,0xFFE3B45B,0xFFFFC84A,0xFFFF5A36},
         {0xFF090D16,0xFF101827,0xFF172337,0xFF9EACC0,0xFFFF6A00,0xFF287BFF,0xFFB5EF00,0xFFFF6A00},
@@ -3141,7 +3160,17 @@ private boolean matchesAny(String value,String... terms){
         {0xFF16090D,0xFF2B111B,0xFF3A1A26,0xFFD0AAB4,0xFFFF355E,0xFFFF6B81,0xFFFF9AAE,0xFFAF173A},
         {0xFF0B1017,0xFF1A2430,0xFF263442,0xFFB7C2CE,0xFFD5E1EC,0xFF78A8D8,0xFFFFFFFF,0xFF526D89},
         {0xFF06131A,0xFF0D2630,0xFF143843,0xFFA5C4C9,0xFF00C2A8,0xFF3C9DB7,0xFF72F5D7,0xFF147F82},
-        {0xFF0A0D1C,0xFF171D38,0xFF222C4C,0xFFB7C0E8,0xFF8A7CFF,0xFF39D7FF,0xFFBDFF73,0xFF6255C8}
+        {0xFF0A0D1C,0xFF171D38,0xFF222C4C,0xFFB7C0E8,0xFF8A7CFF,0xFF39D7FF,0xFFBDFF73,0xFF6255C8},
+        {0xFF10091C,0xFF211332,0xFF302047,0xFFC6B1E8,0xFFB46CFF,0xFFE2A8FF,0xFFF2D4FF,0xFF7136A8},
+        {0xFF19070D,0xFF2B101B,0xFF401A29,0xFFE0B5C2,0xFFFF315B,0xFFFF7A91,0xFFFFB6C5,0xFFB51E42},
+        {0xFF07141B,0xFF102B38,0xFF1A3B4B,0xFFB3CFD8,0xFF48C8E8,0xFF8BE4F5,0xFFD5FAFF,0xFF287E9B},
+        {0xFF160D08,0xFF2C1A10,0xFF422719,0xFFD7B99F,0xFFD88745,0xFFFFB36B,0xFFFFD4A6,0xFF995323},
+        {0xFF05080C,0xFF10151D,0xFF1B2430,0xFF9BA8B8,0xFF778899,0xFFB8C5D4,0xFFEAF2FA,0xFF526273},
+        {0xFF07140C,0xFF112819,0xFF1D3A27,0xFFB2D4B8,0xFF9BE33D,0xFFC5FF70,0xFFE5FFB8,0xFF5E9C20},
+        {0xFF190B18,0xFF2C1428,0xFF402039,0xFFE1B9D7,0xFFEC78B7,0xFFFFB0D8,0xFFFFD8EA,0xFFB44380},
+        {0xFF080D1C,0xFF111D38,0xFF1A2B4B,0xFFB1C5E5,0xFF527FE8,0xFF7FA9FF,0xFFD0E1FF,0xFF3154A8},
+        {0xFF111316,0xFF20262B,0xFF303A42,0xFFC0CBD2,0xFFB7C5CF,0xFFE3EDF3,0xFFFFFFFF,0xFF687985},
+        {0xFF10151B,0xFF202A34,0xFF303D49,0xFFC7D2DC,0xFFD6E0E8,0xFF91A7B8,0xFFFFFFFF,0xFF657B8C}
     };
     private void applySavedAppearanceTheme(){
         String fallback=APP_DEFAULT_THEME;
@@ -3152,7 +3181,9 @@ private boolean matchesAny(String value,String... terms){
         BG=p[0];PANEL=p[1];CARD=p[2];MUTED=p[3];ACCENT=p[4];CYAN=p[5];FOCUS_GOLD=p[6];FOCUS_RED=p[7];
     }
     private String appearanceLayout(){return prefs==null?"grid":prefs.getString("appearance_layout","grid");}
-    private int appearanceHeroHeight(int normal){String layout=appearanceLayout();if("cinema".equals(layout))return 178;if("compact".equals(layout))return 132;if("panorama".equals(layout))return 148;return normal;}
+    private int appearanceHeroHeight(int normal){switch(appearanceLayout()){case "command":return 78;case "compact":return 66;case "cinema":return 154;case "horizon":return 84;case "split":return 104;case "gallery":return 112;case "focus":return 166;case "panorama":return 72;case "cards":return 92;default:return normal;}}
+    private int appearanceTileHeight(int normal){switch(appearanceLayout()){case "command":return 66;case "compact":return 56;case "cinema":return 118;case "horizon":return 72;case "split":return 92;case "gallery":return 104;case "focus":return 126;case "panorama":return 64;case "cards":return 82;default:return normal;}}
+    private int appearanceSectionHeight(int normal){switch(appearanceLayout()){case "compact":case "panorama":return Math.max(58,normal-14);case "cinema":case "focus":return normal+16;case "gallery":return normal+8;default:return normal;}}
     private int appearanceTileHeight(int normal){String layout=appearanceLayout();if("cinema".equals(layout))return normal+12;if("compact".equals(layout))return Math.max(58,normal-16);if("panorama".equals(layout))return Math.max(62,normal-8);return normal;}
     private int appearanceSectionHeight(int normal){String layout=appearanceLayout();if("compact".equals(layout))return Math.max(58,normal-12);if("cinema".equals(layout))return normal+8;return normal;}
     private void showAppearanceDialog(){
@@ -3174,14 +3205,10 @@ private boolean matchesAny(String value,String... terms){
         }).setNegativeButton("Annuler",null).show();
     }
     private void showAppearanceLayoutPicker(){
-        final String[] ids={"grid","cinema","compact","panorama"};
-        final String[] labels={"Grille équilibrée","Cinéma immersif","Compact","Panorama"};
-        String selected=appearanceLayout();int checked=0;
-        for(int i=0;i<ids.length;i++)if(ids[i].equals(selected)){checked=i;break;}
-        new AlertDialog.Builder(this).setTitle("Disposition de l’accueil").setSingleChoiceItems(labels,checked,(dialog,which)->{
-            prefs.edit().putString("appearance_layout",ids[which]).apply();
-            dialog.dismiss();recreate();
-        }).setNegativeButton("Annuler",null).show();
+        final String[] ids={"mosaic","command","compact","cinema","horizon","split","gallery","focus","panorama","cards"};
+        final String[] labels={"Mosaïque premium","Centre de commande","Compact intelligent","Cinéma immersif","Horizon panoramique","Double colonne","Galerie élégante","Focus grand format","Panorama dynamique","Cartes essentielles"};
+        String selected=appearanceLayout();int checked=0;for(int i=0;i<ids.length;i++)if(ids[i].equals(selected)){checked=i;break;}
+        new AlertDialog.Builder(this).setTitle("Disposition de l’accueil").setSingleChoiceItems(labels,checked,(dialog,which)->{prefs.edit().putString("appearance_layout",ids[which]).apply();dialog.dismiss();recreate();}).setNegativeButton("Annuler",null).show();
     }
     private void showSettings(){String[] options={"Changer de profil (Adulte / Enfant)","Ajouter une playlist M3U","Gérer les playlists M3U","Connexion Xtream Codes","Configurer le guide TV (XMLTV)","Définir / modifier le code parental","Effacer l’historique et les reprises","Configurer la source MTV","MTv AutoPilot • Automatisation","MTv Smart Repair • Diagnostic","Apparence et thèmes"};new AlertDialog.Builder(this).setTitle("GLOBAL TV • Paramètres").setItems(options,(d,w)->{if(w==options.length-1){showAppearanceDialog();return;}if(w==0)showProfileDialog();else if(w==5)showPinDialog();else runAdultSettingsAction(()->{if(w==1)showM3uDialog();else if(w==2)showPlaylistManager();else if(w==3)showXtreamDialog();else if(w==4)showEpgDialog();else if(w==6)showClearHistoryDialog();else if(w==7)showMtvPlaylistDialog();else if(w==8)showAutoPilotDialog();else if(w==9)showSmartRepairDialog();});}).show();}
     private String buildSmartRepairExport(){
