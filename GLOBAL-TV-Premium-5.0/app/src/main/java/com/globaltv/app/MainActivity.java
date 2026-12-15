@@ -2916,6 +2916,16 @@ private boolean matchesAny(String value,String... terms){
         }catch(Exception ignored){}
         return false;
     }
+    private boolean isMitvTelevisionSession(String targetUrl){
+        if(!isTelevisionDevice()||targetUrl==null)return false;
+        try{
+            Uri uri=Uri.parse(targetUrl);
+            String host=uri.getHost();
+            if(host==null)return false;
+            host=host.toLowerCase(Locale.ROOT);
+            return host.equals("witv.channel")||host.endsWith(".witv.channel");
+        }catch(Exception ignored){return false;}
+    }
     private void showMtvWebView(){showSiteWebView("https://oxax.tv/");}
     private void showSiteWebView(String url){
         if(destroyed||isFinishing()||url==null||!(url.startsWith("https://")||url.startsWith("http://")))return;
@@ -2961,9 +2971,17 @@ private boolean matchesAny(String value,String... terms){
                     super.onPageFinished(view,loaded);
                     if(view==mtvWebView&&webPageLoadStartedAt>0L){PerformanceDiagnostics.record(MainActivity.this,"Chargement WebView",SystemClock.elapsedRealtime()-webPageLoadStartedAt,io.getQueue().size());webPageLoadStartedAt=0L;}
                     if(isWebSection(section)&&view.getVisibility()==View.VISIBLE){
-                        // Repere visuel homogène et déplacement du viewport vers le contrôle réellement focalisé.
-                        view.evaluateJavascript("(function(){var d=document;if(!d||!d.head)return;var s=d.getElementById('mtv-focus-style');if(!s){s=d.createElement('style');s.id='mtv-focus-style';d.head.appendChild(s);}s.textContent=':focus,:focus-visible{outline:3px solid #FFC84A !important;outline-offset:2px !important;}button:focus,a:focus,[role=button]:focus,[role=menuitem]:focus,input:focus,select:focus,textarea:focus{outline:3px solid #FFC84A !important;}';if(d.__mtvDpad)return;d.__mtvDpad=true;var sel='a,button,[role=button],[role=menuitem],input,select,textarea,[tabindex]';function visible(e){var r=e.getBoundingClientRect(),c=getComputedStyle(e);return r.width>1&&r.height>1&&c.display!=='none'&&c.visibility!=='hidden'&&!e.disabled;}d.addEventListener('keydown',function(ev){var dir={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[ev.key];if(!dir)return;var a=d.activeElement;if(!a||!a.matches||!a.matches(sel)){var all=[].slice.call(d.querySelectorAll(sel)).filter(visible);if(all.length){all[0].focus();ev.preventDefault();ev.stopPropagation();}return;}var ar=a.getBoundingClientRect(),ax=ar.left+ar.width/2,ay=ar.top+ar.height/2,best=null,score=1e12;[].slice.call(d.querySelectorAll(sel)).forEach(function(e){if(e===a||!visible(e))return;var r=e.getBoundingClientRect(),dx=r.left+r.width/2-ax,dy=r.top+r.height/2-ay,forward=dx*dir[0]+dy*dir[1];if(forward<=4)return;var cross=Math.abs(dx*dir[1]-dy*dir[0]),v=forward+cross*2.8;if(v<score){score=v;best=e;}});if(best){best.focus();best.scrollIntoView({block:'nearest',inline:'nearest'});ev.preventDefault();ev.stopPropagation();}},true);})()",null);
-                        installWebAdAndVideoControls(view);
+                        if(isMitvTelevisionSession(activeWebUrl)){
+                            // MiTv sur TV : éviter les observers DOM et le contrôle vidéo injecté,
+                            // qui peuvent surcharger le renderer Chromium de certains boîtiers.
+                            view.evaluateJavascript("(function(){var d=document;if(!d||!d.head)return;var s=d.getElementById('mtv-focus-style');if(!s){s=d.createElement('style');s.id='mtv-focus-style';d.head.appendChild(s);}s.textContent=':focus,:focus-visible{outline:3px solid #FFC84A !important;outline-offset:2px !important;}';})()",null);
+                            android.util.Log.i("MTv-WebView","MiTv TV lightweight mode: DOM observers and automatic media hooks disabled");
+                        }else{
+                            // Repere visuel homogène et déplacement du viewport vers le contrôle réellement focalisé.
+                            view.evaluateJavascript("(function(){var d=document;if(!d||!d.head)return;var s=d.getElementById('mtv-focus-style');if(!s){s=d.createElement('style');s.id='mtv-focus-style';d.head.appendChild(s);}s.textContent=':focus,:focus-visible{outline:3px solid #FFC84A !important;outline-offset:2px !important;}button:focus,a:focus,[role=button]:focus,[role=menuitem]:focus,input:focus,select:focus,textarea:focus{outline:3px solid #FFC84A !important;}';if(d.__mtvDpad)return;d.__mtvDpad=true;var sel='a,button,[role=button],[role=menuitem],input,select,textarea,[tabindex]';function visible(e){var r=e.getBoundingClientRect(),c=getComputedStyle(e);return r.width>1&&r.height>1&&c.display!=='none'&&c.visibility!=='hidden'&&!e.disabled;}d.addEventListener('keydown',function(ev){var dir={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[ev.key];if(!dir)return;var a=d.activeElement;if(!a||!a.matches||!a.matches(sel)){var all=[].slice.call(d.querySelectorAll(sel)).filter(visible);if(all.length){all[0].focus();ev.preventDefault();ev.stopPropagation();}return;}var ar=a.getBoundingClientRect(),ax=ar.left+ar.width/2,ay=ar.top+ar.height/2,best=null,score=1e12;[].slice.call(d.querySelectorAll(sel)).forEach(function(e){if(e===a||!visible(e))return;var r=e.getBoundingClientRect(),dx=r.left+r.width/2-ax,dy=r.top+r.height/2-ay,forward=dx*dir[0]+dy*dir[1];if(forward<=4)return;var cross=Math.abs(dx*dir[1]-dy*dir[0]),v=forward+cross*2.8;if(v<score){score=v;best=e;}});if(best){best.focus();best.scrollIntoView({block:'nearest',inline:'nearest'});ev.preventDefault();ev.stopPropagation();}},true);})()",null);
+                            installWebAdAndVideoControls(view);
+    
+                        }
                         view.requestFocus();
                     }
                 }
@@ -2972,13 +2990,24 @@ private boolean matchesAny(String value,String... terms){
                 @Override public boolean onRenderProcessGone(WebView view,android.webkit.RenderProcessGoneDetail detail){
                     if(view==mtvWebView){
                         final String retryUrl=activeWebUrl;
-                        android.util.Log.e("MTv-WebView","Web renderer exited; recreating isolated WebView. crashed="+(detail!=null&&detail.didCrash()));
+                        final boolean mitvTv=isMitvTelevisionSession(retryUrl);
+                        android.util.Log.e("MTv-WebView","Web renderer exited; site="+(mitvTv?"MiTv-TV":"other")+" crashed="+(detail!=null&&detail.didCrash()));
                         if(webCustomView!=null)hideWebCustomView();
                         if(webContainer!=null&&webContainer.getParent()==content)content.removeView(webContainer);
                         mtvWebView=null;
                         if(webContainer!=null){webContainer.removeAllViews();webContainer=null;}
                         try{view.destroy();}catch(Exception ignored){}
-                        if(!webRendererRecoveryPending){
+                        if(mitvTv){
+                            // Ne pas relancer automatiquement MiTv après un crash renderer :
+                            // cela recrée immédiatement la même charge et peut provoquer une boucle/OOM.
+                            webRendererRecoveryPending=false;
+                            postUi(()->{
+                                if(!destroyed&&!isFinishing()){
+                                    Toast.makeText(MainActivity.this,"MiTv a dépassé les limites du moteur Web de ce téléviseur. Retour à l'accueil ; les autres rubriques restent disponibles.",Toast.LENGTH_LONG).show();
+                                    if(isWebSection(section))navigateTo("ACCUEIL");
+                                }
+                            });
+                        }else if(!webRendererRecoveryPending){
                             webRendererRecoveryPending=true;
                             postUi(()->mainHandler.postDelayed(()->{
                                 webRendererRecoveryPending=false;
@@ -3008,6 +3037,7 @@ private boolean matchesAny(String value,String... terms){
         webContainer.setVisibility(View.VISIBLE);mtvWebView.setVisibility(View.VISIBLE);mtvWebView.setFocusable(true);mtvWebView.setFocusableInTouchMode(true);
         mtvWebView.bringToFront();mtvWebView.requestFocus();
         mtvWebView.onResume();mtvWebView.resumeTimers();
+        try{mtvWebView.getSettings().setMediaPlaybackRequiresUserGesture(isMitvTelevisionSession(url));}catch(RuntimeException settingsError){android.util.Log.w("MTv-WebView","Unable to apply MiTv TV playback policy",settingsError);}
         if(mtvWebView.getUrl()==null||!mtvWebView.getUrl().equals(url))mtvWebView.loadUrl(url);
         setWebSectionFullscreen(true);
     }
