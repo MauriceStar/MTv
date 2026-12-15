@@ -245,7 +245,7 @@ private String[] progressiveSearchTokens=new String[0];
     private Runnable splashTimeoutRunnable;
     private static final int MAX_CATALOG_ITEMS=30000;
     private static final int M3U_INITIAL_CATALOG_ITEMS=27000;
-    private static final int MAX_PROGRESSIVE_CATEGORY_BATCH=80;
+    private static final int MAX_PROGRESSIVE_CATEGORY_BATCH=40;
     private volatile boolean progressiveCategoryScanInFlight=false;
     private volatile String pendingProgressiveCategorySection="";
     private volatile int progressiveCategoryScanGeneration=0;
@@ -2606,11 +2606,27 @@ private boolean matchesAny(String value,String... terms){
                     MediaEntry diagnosticEntry=currentEntry;
                     String diagnosticAddress=diagnosticEntry!=null?diagnosticEntry.url:c.url;
                     String errorDetail=androidx.media3.common.PlaybackException.getErrorCodeName(e.errorCode);
+                    // Diagnostic enrichi sans enregistrer l'URL complete ni de jeton d'acces.
+                    StringBuilder diagnosticContext=new StringBuilder(errorDetail==null?"PlaybackError":errorDetail);
                     Throwable rootCause=e.getCause();
-                    if(rootCause!=null){
-                        String causeType=rootCause.getClass().getSimpleName();
-                        errorDetail=(errorDetail==null?"":errorDetail+" • ")+"cause "+causeType;
+                    int causeDepth=0;
+                    while(rootCause!=null&&causeDepth<3){
+                        diagnosticContext.append(" • cause").append(causeDepth+1).append('=').append(rootCause.getClass().getSimpleName());
+                        rootCause=rootCause.getCause();causeDepth++;
                     }
+                    try{
+                        androidx.media3.common.Format failedFormat=activePlayer.getVideoFormat();
+                        if(failedFormat!=null){
+                            if(failedFormat.sampleMimeType!=null)diagnosticContext.append(" • video=").append(failedFormat.sampleMimeType);
+                            if(failedFormat.width>0&&failedFormat.height>0)diagnosticContext.append(' ').append(failedFormat.width).append('x').append(failedFormat.height);
+                        }
+                        diagnosticContext.append(" • state=").append(activePlayer.getPlaybackState());
+                        diagnosticContext.append(" • posMs=").append(Math.max(0L,activePlayer.getCurrentPosition()));
+                        diagnosticContext.append(" • network=").append(isNetworkConnected()?"connected":"unavailable");
+                    }catch(RuntimeException contextError){
+                        android.util.Log.w("MTv-Player","Unable to collect playback context",contextError);
+                    }
+                    errorDetail=diagnosticContext.length()>480?diagnosticContext.substring(0,480):diagnosticContext.toString();
                     try{PlaybackDiagnostics.record(MainActivity.this,e.errorCode,safeHost(diagnosticAddress),e.getClass().getSimpleName(),errorDetail);}catch(RuntimeException diagnosticError){android.util.Log.w("MTv-Player","Playback error diagnostic could not be saved",diagnosticError);}
                     android.util.Log.w("MTv-Player","Playback error code="+e.errorCode+" host="+safeHost(diagnosticAddress)+" type="+e.getClass().getSimpleName());
                     final int errorIndex=activePlayer.getCurrentMediaItemIndex();
