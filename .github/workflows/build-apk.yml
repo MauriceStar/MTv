@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - feature/stability-smart-2026-12-15
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
