@@ -7,6 +7,7 @@ on:
       - main
       - work/recovery-thursday-build
       - feature/autopilot-foundation
+      - feature/stability-smart-2026-12-15
 
 permissions:
   contents: read
