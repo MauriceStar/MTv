@@ -20,6 +20,11 @@ public final class PlaybackDiagnostics {
     private PlaybackDiagnostics() { }
 
     public static void record(Context context, int code, String host, String exceptionType) {
+        record(context, code, host, exceptionType, "");
+    }
+
+    /** Stores compact playback context while continuing to exclude full stream URLs. */
+    public static void record(Context context, int code, String host, String exceptionType, String detail) {
         if (context == null) return;
         SharedPreferences prefs = context.getApplicationContext()
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -30,7 +35,8 @@ public final class PlaybackDiagnostics {
             .format(new Date());
         String event = timestamp + " • " + category + " • code " + code
             + " • " + (safeHost.isEmpty() ? "hôte inconnu" : safeHost)
-            + " • " + (safeType.isEmpty() ? "erreur inconnue" : safeType);
+            + " • " + (safeType.isEmpty() ? "erreur inconnue" : safeType)
+            + (clean(detail, 140).isEmpty() ? "" : " • " + clean(detail, 140));
 
         ArrayList<String> events = new ArrayList<>();
         String previous = prefs.getString(EVENTS, "");
