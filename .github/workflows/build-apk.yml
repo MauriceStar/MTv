@@ -10,6 +10,7 @@ on:
       - feature/stability-smart-2026-12-15
       - fix/mitv-tv-webview-2026-12-15
       - feature/mtv-smart-adblock-2026-12-16
+      - fix/mtv-smart-adblock-regressions-2026-12-16
 
 permissions:
   contents: read
