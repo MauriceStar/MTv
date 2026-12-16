@@ -318,6 +318,7 @@ private String[] progressiveSearchTokens=new String[0];
     private boolean videoFreezeRecoveryUsed=false;
     private boolean videoFreezeFailureReported=false;
     private EditText search;
+    private boolean suppressSearchWatcher=false;
     private TextView status,heading,sourceLabel;
     private PlayerView playerView;
     private ExoPlayer player;
@@ -527,6 +528,7 @@ private String[] progressiveSearchTokens=new String[0];
         search.addTextChangedListener(new TextWatcher(){
             public void beforeTextChanged(CharSequence s,int st,int c,int a){}
             public void onTextChanged(CharSequence s,int st,int before,int count){
+                if(suppressSearchWatcher)return;
                 if(!assistantApplyingQuery){assistantFrenchOnly=false;assistantSportsOnly=false;assistantAvailableOnly=false;}
                 if(pendingSearch!=null)mainHandler.removeCallbacks(pendingSearch);
                 pendingSearch=()->{if(!destroyed){maxRenderItems=preferredRenderBatchSize();renderList();}};
@@ -659,7 +661,7 @@ private String[] progressiveSearchTokens=new String[0];
  if(webSectionFullscreen)setWebSectionFullscreen(false);
  section=target;refreshAllNavStyles();activeFilter="Tout";maxRenderItems=preferredRenderBatchSize();
  if(pendingSearch!=null){mainHandler.removeCallbacks(pendingSearch);pendingSearch=null;}
- search.setText("");search.setHint("⌕  Rechercher…");updateChips();TextView targetNav=navViews.get(target);if(targetNav!=null)search.setNextFocusLeftId(targetNav.getId());
+ suppressSearchWatcher=true;try{search.setText("");search.setHint("⌕  Rechercher…");search.clearFocus();}finally{suppressSearchWatcher=false;}updateChips();TextView targetNav=navViews.get(target);if(targetNav!=null)search.setNextFocusLeftId(targetNav.getId());
  if(catalogScroll!=null)catalogScroll.scrollTo(0,0);
  if(isWebSection(target)){showSiteWebView(webUrlFor(target));return;}
         hideMtvWebView();
@@ -1824,7 +1826,7 @@ private boolean matchesAny(String value,String... terms){
         mainHandler.postDelayed(()->clockTick(date),60000L);
     }
     private void renderHome(){
-        showLinearCatalog();if(list==null)return;list.removeAllViews();homeRailFocusCards.clear();if(chipScroll!=null)chipScroll.setVisibility(View.GONE);
+        showLinearCatalog();if(list==null)return;list.removeAllViews();homeRailFocusCards.clear();if(chipScroll!=null)chipScroll.setVisibility(View.GONE);if(search!=null){suppressSearchWatcher=true;try{search.setText("");search.setHint("⌕  Rechercher…");search.clearFocus();}finally{suppressSearchWatcher=false;}}
         addHomeDateWeather();
         LinearLayout hero=row();hero.setGravity(Gravity.CENTER_VERTICAL);hero.setPadding(dp(22),dp(14),dp(18),dp(14));
         GradientDrawable hb=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xFF493019,0xFF21170D,0xFF0B0907});hb.setCornerRadius(dp(22));hb.setStroke(dp(1),0xFF9B6A2D);hero.setBackground(hb);
@@ -3307,7 +3309,8 @@ private boolean matchesAny(String value,String... terms){
         card.setOnFocusChangeListener((v,focused)->{GradientDrawable state=bg(focused?0xFF3B3022:0xFF20201E,13);state.setStroke(dp(focused?2:1),focused?0xFFD8B887:0xFF514331);v.setBackground(state);});
         card.setOnClickListener(v->{dialog.dismiss();action.run();});LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(62));p.bottomMargin=dp(7);parent.addView(card,p);
     }
-    private void showSettings(){ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(true);LinearLayout panel=column();panel.setPadding(dp(5),dp(7),dp(5),dp(9));scroll.addView(panel);AlertDialog dialog=new AlertDialog.Builder(this).setTitle("MTv Standard  •  SIGNATURE").setView(scroll).setNegativeButton("Fermer",null).create();TextView heading=text("PERSONNALISATION",10,0xFFD8B887,true);heading.setLetterSpacing(.13f);heading.setPadding(dp(3),dp(12),0,dp(7));panel.addView(heading,new LinearLayout.LayoutParams(-1,dp(32)));addSettingsCard(panel,"🎨","Apparence et thèmes","Couleurs et disposition",dialog,()->showAppearanceDialog());addSettingsCard(panel,"👤","Profil","Adulte / Enfant",dialog,()->showProfileDialog());TextView heading=text("SOURCES & PROGRAMMES",10,0xFFD8B887,true);heading.setLetterSpacing(.13f);heading.setPadding(dp(3),dp(12),0,dp(7));panel.addView(heading,new LinearLayout.LayoutParams(-1,dp(32)));addSettingsCard(panel,"＋","Ajouter une playlist","Charger une source M3U",dialog,()->runAdultSettingsAction(()->showM3uDialog()));addSettingsCard(panel,"▤","Gérer les playlists","Sources enregistrées",dialog,()->runAdultSettingsAction(()->showPlaylistManager()));addSettingsCard(panel,"◈","Connexion Xtream","Identifiants fournisseur",dialog,()->runAdultSettingsAction(()->showXtreamDialog()));addSettingsCard(panel,"▦","Guide TV","Programme XMLTV",dialog,()->runAdultSettingsAction(()->showEpgDialog()));addSettingsCard(panel,"🌐","Source MTV","Playlist MTv",dialog,()->runAdultSettingsAction(()->showMtvPlaylistDialog()));TextView heading=text("SÉCURITÉ",10,0xFFD8B887,true);heading.setLetterSpacing(.13f);heading.setPadding(dp(3),dp(12),0,dp(7));panel.addView(heading,new LinearLayout.LayoutParams(-1,dp(32)));addSettingsCard(panel,"⌑","Code parental","Accès et profils",dialog,()->showPinDialog());addSettingsCard(panel,"🛡","Smart AdBlock","Protection Web",dialog,()->showSmartAdBlockDialog());TextView heading=text("INTELLIGENCE",10,0xFFD8B887,true);heading.setLetterSpacing(.13f);heading.setPadding(dp(3),dp(12),0,dp(7));panel.addView(heading,new LinearLayout.LayoutParams(-1,dp(32)));addSettingsCard(panel,"✦","MTv AutoPilot","Automatisation des sources",dialog,()->runAdultSettingsAction(()->showAutoPilotDialog()));addSettingsCard(panel,"⚙","MTv Smart Repair","Diagnostic et stabilité",dialog,()->runAdultSettingsAction(()->showSmartRepairDialog()));TextView heading=text("DONNÉES",10,0xFFD8B887,true);heading.setLetterSpacing(.13f);heading.setPadding(dp(3),dp(12),0,dp(7));panel.addView(heading,new LinearLayout.LayoutParams(-1,dp(32)));addSettingsCard(panel,"◷","Historique","Effacer reprises et historique",dialog,()->runAdultSettingsAction(()->showClearHistoryDialog()));dialog.show();}
+    private void addSettingsHeading(LinearLayout parent,String title){TextView label=text(title,10,0xFFD8B887,true);label.setLetterSpacing(.13f);label.setPadding(dp(3),dp(12),0,dp(7));parent.addView(label,new LinearLayout.LayoutParams(-1,dp(32)));}
+    private void showSettings(){ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(true);LinearLayout panel=column();panel.setPadding(dp(5),dp(7),dp(5),dp(9));scroll.addView(panel);AlertDialog dialog=new AlertDialog.Builder(this).setTitle("MTv Standard  •  SIGNATURE").setView(scroll).setNegativeButton("Fermer",null).create();addSettingsHeading(panel,"PERSONNALISATION");addSettingsCard(panel,"🎨","Apparence et thèmes","Couleurs et disposition",dialog,()->showAppearanceDialog());addSettingsCard(panel,"👤","Profil","Adulte / Enfant",dialog,()->showProfileDialog());addSettingsHeading(panel,"SOURCES & PROGRAMMES");addSettingsCard(panel,"＋","Ajouter une playlist","Charger une source M3U",dialog,()->runAdultSettingsAction(()->showM3uDialog()));addSettingsCard(panel,"▤","Gérer les playlists","Sources enregistrées",dialog,()->runAdultSettingsAction(()->showPlaylistManager()));addSettingsCard(panel,"◈","Connexion Xtream","Identifiants fournisseur",dialog,()->runAdultSettingsAction(()->showXtreamDialog()));addSettingsCard(panel,"▦","Guide TV","Programme XMLTV",dialog,()->runAdultSettingsAction(()->showEpgDialog()));addSettingsCard(panel,"🌐","Source MTV","Playlist MTv",dialog,()->runAdultSettingsAction(()->showMtvPlaylistDialog()));addSettingsHeading(panel,"SÉCURITÉ");addSettingsCard(panel,"⌑","Code parental","Accès et profils",dialog,()->showPinDialog());addSettingsCard(panel,"🛡","Smart AdBlock","Protection Web",dialog,()->showSmartAdBlockDialog());addSettingsHeading(panel,"INTELLIGENCE");addSettingsCard(panel,"✦","MTv AutoPilot","Automatisation des sources",dialog,()->runAdultSettingsAction(()->showAutoPilotDialog()));addSettingsCard(panel,"⚙","MTv Smart Repair","Diagnostic et stabilité",dialog,()->runAdultSettingsAction(()->showSmartRepairDialog()));addSettingsHeading(panel,"DONNÉES");addSettingsCard(panel,"◷","Historique","Effacer reprises et historique",dialog,()->runAdultSettingsAction(()->showClearHistoryDialog()));dialog.show();}
     private String buildSmartRepairExport(){
         return "MTv Smart Repair • Rapport de diagnostic\n\n"
             +PlaybackDiagnostics.buildReport(this)+"\n\n"+PerformanceDiagnostics.buildReport(this)+"\n\n"+AutoPilotAdvisor.buildReport(this)
