@@ -143,7 +143,9 @@ private String[] progressiveSearchTokens=new String[0];
         if(all==null||prefs==null)return result;
         final Map<String,?> saved=prefs.getAll();
         final Map<String,Integer> counts=new HashMap<>();
+        int scanned=0;
         for(MediaEntry entry:all){
+            if(++scanned>2500)break;
             if(entry==null||entry.url==null||entry.url.isEmpty())continue;
             if(PROFILE_CHILD.equals(activeProfile)&&isAdultEntry(entry))continue;
             Object stored=saved.get("watch_count_"+key(entry.url));
