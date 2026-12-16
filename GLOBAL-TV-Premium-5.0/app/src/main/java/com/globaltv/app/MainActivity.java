@@ -2897,24 +2897,7 @@ private boolean matchesAny(String value,String... terms){
         try{target.evaluateJavascript(script,null);}catch(RuntimeException error){android.util.Log.w("MTv-WebView","Remote media command failed",error);}
     }
     private boolean isBlockedAdRequest(String requestUrl){
-        try{
-            Uri uri=Uri.parse(requestUrl);String host=uri.getHost();
-            if(host==null)return false;host=host.toLowerCase(Locale.ROOT);
-            String[] blocked={
-                "doubleclick.net","googlesyndication.com","googleadservices.com","googletagservices.com",
-                "adservice.google.com","popads.net","popcash.net","propellerads.com","exoclick.com",
-                "trafficjunky.net","adsterra.com","taboola.com","outbrain.com","criteo.com",
-                "smartadserver.com","adroll.com","mgid.com","adnxs.com","bidvertiser.com",
-                "hilltopads.com","monetag.com","onclicka.com","juicyads.com","ad-maven.com","adcash.com","adskeeper.co.uk","pushground.com","richpush.co","evadav.com","trafficstars.com","plugrush.com","bidgear.com","adsco.re","adf.ly","linkvertise.com","yllix.com","a-ads.com","adform.net","media.net","revcontent.com","zedo.com","inmobi.com"
-            };
-            for(String domain:blocked){String clean=domain.trim();if(host.equals(clean)||host.endsWith("."+clean))return true;}
-            String path=uri.getPath()==null?"":uri.getPath().toLowerCase(Locale.ROOT);
-            String query=uri.getQuery()==null?"":uri.getQuery().toLowerCase(Locale.ROOT);
-            if(host.startsWith("ads.")||host.startsWith("adserver.")||host.startsWith("tracker.")||host.startsWith("pop."))return true;
-            if(path.matches(".*(/|^)(ads?|advert|advertising|popunder|popup|prebid|vast|vpaid)(/|\\\\.|$).*"))return true;
-            if(query.contains("adunit=")||query.contains("ad_slot=")||query.contains("popunder="))return true;
-        }catch(Exception ignored){}
-        return false;
+        return SmartAdBlockEngine.shouldBlock(this,requestUrl);
     }
     private boolean isMitvTelevisionSession(String targetUrl){
         if(!isTelevisionDevice()||targetUrl==null)return false;
@@ -3273,7 +3256,7 @@ private boolean matchesAny(String value,String... terms){
         String selected=appearanceLayout();int checked=0;for(int i=0;i<ids.length;i++)if(ids[i].equals(selected)){checked=i;break;}
         new AlertDialog.Builder(this).setTitle("Disposition de l’accueil").setSingleChoiceItems(labels,checked,(dialog,which)->{prefs.edit().putString("appearance_layout",ids[which]).apply();dialog.dismiss();recreate();}).setNegativeButton("Annuler",null).show();
     }
-    private void showSettings(){String[] options={"Apparence et thèmes","Changer de profil (Adulte / Enfant)","Ajouter une playlist M3U","Gérer les playlists M3U","Connexion Xtream Codes","Configurer le guide TV (XMLTV)","Définir / modifier le code parental","Effacer l’historique et les reprises","Configurer la source MTV","MTv AutoPilot • Automatisation","MTv Smart Repair • Diagnostic"};new AlertDialog.Builder(this).setTitle("GLOBAL TV • Paramètres").setItems(options,(d,w)->{if(w==0){showAppearanceDialog();return;}if(w==1)showProfileDialog();else if(w==6)showPinDialog();else runAdultSettingsAction(()->{if(w==2)showM3uDialog();else if(w==3)showPlaylistManager();else if(w==4)showXtreamDialog();else if(w==5)showEpgDialog();else if(w==7)showClearHistoryDialog();else if(w==8)showMtvPlaylistDialog();else if(w==9)showAutoPilotDialog();else if(w==10)showSmartRepairDialog();});}).show();}
+    private void showSettings(){String[] options={"Apparence et thèmes","Changer de profil (Adulte / Enfant)","Ajouter une playlist M3U","Gérer les playlists M3U","Connexion Xtream Codes","Configurer le guide TV (XMLTV)","Définir / modifier le code parental","Effacer l’historique et les reprises","Configurer la source MTV","MTv AutoPilot • Automatisation","MTv Smart Repair • Diagnostic","MTv Smart AdBlock • Protection Web"};new AlertDialog.Builder(this).setTitle("GLOBAL TV • Paramètres").setItems(options,(d,w)->{if(w==0){showAppearanceDialog();return;}if(w==1)showProfileDialog();else if(w==6)showPinDialog();else if(w==11){showSmartAdBlockDialog();}else runAdultSettingsAction(()->{if(w==2)showM3uDialog();else if(w==3)showPlaylistManager();else if(w==4)showXtreamDialog();else if(w==5)showEpgDialog();else if(w==7)showClearHistoryDialog();else if(w==8)showMtvPlaylistDialog();else if(w==9)showAutoPilotDialog();else if(w==10)showSmartRepairDialog();});}).show();}
     private String buildSmartRepairExport(){
         return "MTv Smart Repair • Rapport de diagnostic\n\n"
             +PlaybackDiagnostics.buildReport(this)+"\n\n"+PerformanceDiagnostics.buildReport(this)+"\n\n"+AutoPilotAdvisor.buildReport(this)
@@ -3305,6 +3288,46 @@ private boolean matchesAny(String value,String... terms){
             android.util.Log.w("MTv-Diagnostics","Share unavailable; falling back to clipboard",shareError);
             copySmartRepairReport(value);
         }
+    }
+    private void showSmartAdBlockDialog(){
+        String state=SmartAdBlockEngine.isEnabled(this)?"Activée":"Désactivée";
+        String mode="strict".equals(SmartAdBlockEngine.getMode(this))?"Renforcée":"Équilibrée";
+        String[] options={
+            "Protection : "+state,
+            "Niveau : "+mode,
+            "Statistiques de cette session",
+            "Autoriser un site (liste blanche)",
+            "Bloquer un domaine personnalisé"
+        };
+        new AlertDialog.Builder(this).setTitle("MTv Smart AdBlock")
+            .setItems(options,(dialog,which)->{
+                if(which==0){
+                    boolean next=!SmartAdBlockEngine.isEnabled(this);
+                    SmartAdBlockEngine.setEnabled(this,next);
+                    Toast.makeText(this,next?"Protection Smart AdBlock activée":"Protection Smart AdBlock désactivée",Toast.LENGTH_SHORT).show();
+                    showSmartAdBlockDialog();
+                }else if(which==1){
+                    String[] modes={"Équilibré (recommandé)","Renforcé (filtrage plus strict)"};
+                    int selected="strict".equals(SmartAdBlockEngine.getMode(this))?1:0;
+                    new AlertDialog.Builder(this).setTitle("Niveau de protection").setSingleChoiceItems(modes,selected,(d,w)->{
+                        SmartAdBlockEngine.setMode(this,w==1?"strict":"balanced");d.dismiss();showSmartAdBlockDialog();
+                    }).setNegativeButton("Annuler",null).show();
+                }else if(which==2){
+                    new AlertDialog.Builder(this).setTitle("MTv Smart AdBlock • Session")
+                        .setMessage("Requêtes examinées : "+SmartAdBlockEngine.getCheckedCount()
+                            +"\\nÉléments bloqués : "+SmartAdBlockEngine.getBlockedCount()
+                            +"\\n\\nLes compteurs sont locaux à cette session.")
+                        .setPositiveButton("Réinitialiser",(d,w)->{SmartAdBlockEngine.resetSessionStats();showSmartAdBlockDialog();})
+                        .setNegativeButton("Fermer",null).show();
+                }else{
+                    EditText input=field(which==3?"Domaine à autoriser (ex. example.com)":"Domaine à bloquer (ex. ads.example.com)");
+                    new AlertDialog.Builder(this).setTitle(which==3?"Liste blanche":"Liste de blocage").setView(input)
+                        .setPositiveButton("Enregistrer",(d,w)->{
+                            boolean ok=which==3?SmartAdBlockEngine.addAllowedDomain(this,input.getText().toString()):SmartAdBlockEngine.addBlockedDomain(this,input.getText().toString());
+                            Toast.makeText(this,ok?"Règle enregistrée":"Nom de domaine invalide",Toast.LENGTH_SHORT).show();
+                        }).setNegativeButton("Annuler",null).show();
+                }
+            }).setNegativeButton("Fermer",null).show();
     }
     private void showSmartRepairDialog(){
         String report=PlaybackDiagnostics.buildReport(this)+"\\n\\n"+PerformanceDiagnostics.buildReport(this)+"\\n\\n"+AutoPilotAdvisor.buildReport(this);
