@@ -12,6 +12,7 @@ on:
       - feature/mtv-smart-adblock-2026-12-16
       - fix/mtv-smart-adblock-regressions-2026-12-16
       - feature/mtv-webshield-home-refresh-2026-12-16
+      - feature/mtv-full-visual-redesign-2026-12-16
 
 permissions:
   contents: read
