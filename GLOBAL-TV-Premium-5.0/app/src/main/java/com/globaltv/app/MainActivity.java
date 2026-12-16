@@ -636,10 +636,17 @@ private String[] progressiveSearchTokens=new String[0];
         }
     }
     private void addNavSectionLabel(String title){TextView label=text(title,10,CYAN,true);label.setLetterSpacing(0.14f);label.setPadding(dp(13),dp(11),dp(8),dp(3));label.setFocusable(false);sidebar.addView(label,new LinearLayout.LayoutParams(-1,dp(34)));}
-    private void addNav(String label,String target){TextView v=text(label,14,0xFFD9E1F2,true);v.setPadding(dp(13),0,dp(8),0);v.setId(View.generateViewId());v.setFocusable(true);v.setClickable(true);v.setBackground(bg(0x00172035,10));navViews.put(target,v);
+    private void addNav(String label,String target){
+        TextView v=text(label,13,0xFFE5DED3,true);v.setPadding(dp(14),0,dp(8),0);v.setGravity(Gravity.CENTER_VERTICAL);v.setId(View.generateViewId());v.setFocusable(true);v.setClickable(true);v.setBackground(bg(Color.TRANSPARENT,12));navViews.put(target,v);
         v.setOnFocusChangeListener((view,hasFocus)->refreshNavStyle(target,hasFocus));
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(47));p.bottomMargin=dp(3);sidebar.addView(v,p);v.setOnClickListener(w->navigateTo(target));refreshNavStyle(target,v.hasFocus());}
-    private void refreshNavStyle(String target,boolean focused){TextView v=navViews.get(target);if(v==null)return;boolean selected=section.equals(target);if(focused){GradientDrawable d=bg(FOCUS_GOLD,10);d.setStroke(dp(3),FOCUS_RED);v.setBackground(d);v.setTextColor(0xFF071326);}else if(selected){GradientDrawable d=bg(ACCENT,10);d.setStroke(dp(2),FOCUS_GOLD);v.setBackground(d);v.setTextColor(Color.WHITE);}else{v.setBackground(bg(PANEL,10));v.setTextColor(Color.WHITE);}}
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(44));p.bottomMargin=dp(3);sidebar.addView(v,p);v.setOnClickListener(w->navigateTo(target));refreshNavStyle(target,v.hasFocus());
+    }
+    private void refreshNavStyle(String target,boolean focused){
+        TextView v=navViews.get(target);if(v==null)return;boolean selected=section.equals(target);
+        if(focused){GradientDrawable d=bg(0xFF3A2B1B,12);d.setStroke(dp(2),FOCUS_GOLD);v.setBackground(d);v.setTextColor(0xFFFFDFA8);}
+        else if(selected){GradientDrawable d=bg(0xFF292117,12);d.setStroke(dp(1),ACCENT);v.setBackground(d);v.setTextColor(0xFFFFDFA8);}
+        else{v.setBackground(bg(Color.TRANSPARENT,12));v.setTextColor(0xFFD4CEC4);}
+    }
     private void refreshAllNavStyles(){for(String target:navViews.keySet())refreshNavStyle(target,navViews.get(target).hasFocus());}
     private void navigateTo(String target){
  if(PROFILE_CHILD.equals(activeProfile)&&isAdultWebSection(target)){Toast.makeText(this,"Cette rubrique est réservée au profil Adulte.",Toast.LENGTH_LONG).show();return;}
@@ -1817,40 +1824,30 @@ private boolean matchesAny(String value,String... terms){
         mainHandler.postDelayed(()->clockTick(date),60000L);
     }
     private void renderHome(){
-        showLinearCatalog();if(list==null)return;list.removeAllViews();homeRailFocusCards.clear();
-        if(chipScroll!=null)chipScroll.setVisibility(View.GONE);
-        // MTv Standard — accueil éditorial compact, lisible à la télécommande.
-        LinearLayout hero=row();hero.setGravity(Gravity.CENTER_VERTICAL);hero.setPadding(dp(20),dp(12),dp(16),dp(12));
-        GradientDrawable heroBg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xFF352414,0xFF19130D,0xFF0B0907});heroBg.setCornerRadius(dp(20));heroBg.setStroke(dp(1),0xFF80551F);hero.setBackground(heroBg);
-        LinearLayout.LayoutParams heroParams=new LinearLayout.LayoutParams(-1,dp(appearanceHeroHeight(132)));heroParams.bottomMargin=dp(10);list.addView(hero,heroParams);
-        LinearLayout copy=column();copy.setGravity(Gravity.CENTER_VERTICAL);hero.addView(copy,new LinearLayout.LayoutParams(0,-1,1f));
-        TextView eyebrow=text("MTv  •  VOTRE UNIVERS",9,0xFFFFC66A,true);eyebrow.setLetterSpacing(.14f);copy.addView(eyebrow);
-        TextView welcome=text("Tout votre divertissement",18,Color.WHITE,true);welcome.setMaxLines(1);welcome.setEllipsize(android.text.TextUtils.TruncateAt.END);LinearLayout.LayoutParams wp=new LinearLayout.LayoutParams(-1,dp(30));wp.topMargin=dp(3);copy.addView(welcome,wp);
-        TextView hint=text("Le direct, les films et vos découvertes.",10,0xFFD4C3AD,false);hint.setMaxLines(1);copy.addView(hint);
-        TextView live=text("▶  REGARDER",10,0xFF171008,true);live.setGravity(Gravity.CENTER);live.setBackground(bg(0xFFFFB84A,10));live.setFocusable(true);live.setClickable(true);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(126),dp(34));lp.topMargin=dp(7);copy.addView(live,lp);live.setOnClickListener(v->navigateTo("TV EN DIRECT"));live.setOnFocusChangeListener((v,f)->stylePlayerButton((TextView)v,f));
-        LinearLayout signal=column();signal.setGravity(Gravity.CENTER);hero.addView(signal,new LinearLayout.LayoutParams(dp(104),-1));addSignalMeter(signal,ACCENT);
+        showLinearCatalog();if(list==null)return;list.removeAllViews();homeRailFocusCards.clear();if(chipScroll!=null)chipScroll.setVisibility(View.GONE);
         addHomeDateWeather();
+        LinearLayout hero=row();hero.setGravity(Gravity.CENTER_VERTICAL);hero.setPadding(dp(22),dp(14),dp(18),dp(14));
+        GradientDrawable hb=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xFF493019,0xFF21170D,0xFF0B0907});hb.setCornerRadius(dp(22));hb.setStroke(dp(1),0xFF9B6A2D);hero.setBackground(hb);
+        LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,dp(150));hp.bottomMargin=dp(12);list.addView(hero,hp);
+        LinearLayout copy=column();copy.setGravity(Gravity.CENTER_VERTICAL);hero.addView(copy,new LinearLayout.LayoutParams(0,-1,1f));
+        TextView eyebrow=text("MTv  •  ÉDITION SIGNATURE",10,0xFFFFD18A,true);eyebrow.setLetterSpacing(.16f);copy.addView(eyebrow);
+        TextView headline=text("Votre grand écran, autrement.",21,Color.WHITE,true);headline.setMaxLines(1);headline.setEllipsize(android.text.TextUtils.TruncateAt.END);LinearLayout.LayoutParams htp=new LinearLayout.LayoutParams(-1,dp(34));htp.topMargin=dp(5);copy.addView(headline,htp);
+        TextView hint=text("DIRECT  •  CINÉMA  •  DÉCOUVERTES",10,0xFFE0C9A9,true);hint.setLetterSpacing(.06f);copy.addView(hint);
+        TextView live=text("▶   REGARDER",11,0xFF171008,true);live.setGravity(Gravity.CENTER);live.setBackground(bg(0xFFFFC66A,12));live.setFocusable(true);live.setClickable(true);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(146),dp(40));lp.topMargin=dp(12);copy.addView(live,lp);live.setOnClickListener(v->navigateTo("TV EN DIRECT"));live.setOnFocusChangeListener((v,f)->stylePlayerButton((TextView)v,f));
+        FrameLayout artFrame=new FrameLayout(this);GradientDrawable artBg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xFF76502A,0xFF2A2118,0xFF17110C});artBg.setCornerRadius(dp(18));artBg.setStroke(dp(1),0xFFB98532);artFrame.setBackground(artBg);LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(dp(154),-1);ap.leftMargin=dp(14);hero.addView(artFrame,ap);
+        TextView art=text("📡",58,0xFFFFD18A,true);art.setGravity(Gravity.CENTER);artFrame.addView(art,new FrameLayout.LayoutParams(-1,-1));
+        TextView tag=text("LIVE",9,Color.WHITE,true);tag.setGravity(Gravity.CENTER);tag.setBackground(bg(0xFF8A5B2A,8));FrameLayout.LayoutParams tp=new FrameLayout.LayoutParams(dp(52),dp(24),Gravity.BOTTOM|Gravity.RIGHT);tp.setMargins(0,0,dp(10),dp(10));artFrame.addView(tag,tp);
         if(search!=null)search.setNextFocusDownId(live.getId());
-        TextView quickTitle=text("✦  ACCÈS RAPIDES",11,0xFFFFC66A,true);quickTitle.setPadding(dp(2),dp(4),0,dp(5));list.addView(quickTitle,new LinearLayout.LayoutParams(-1,dp(29)));
-        LinearLayout grid=column();list.addView(grid,new LinearLayout.LayoutParams(-1,-2));
-        String[][] quick=homeQuickCategories();int cols=Math.max(2,Math.min(4,appearanceGridColumns()));int tileH=appearanceTileHeight(76);int index=0;LinearLayout line=null;View previous=null;ArrayList<View> tiles=new ArrayList<>();
-        for(String[] item:quick){if(item==null||item.length<3||!getHomeCategories().contains(item[2]))continue;
-            if(index%cols==0){line=row();LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,dp(tileH));if(index>0)rp.topMargin=dp(7);grid.addView(line,rp);previous=null;}
-            final String target=item[2];LinearLayout tile=column();tile.setGravity(Gravity.CENTER);tile.setPadding(dp(5),dp(5),dp(5),dp(4));
-            int[] colors={0xFF4A321A,0xFF273329,0xFF33291D,0xFF28231B};GradientDrawable tb=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{colors[index%colors.length],0xFF17130F});tb.setCornerRadius(dp(14));tb.setStroke(dp(1),0xFF49351F);tile.setBackground(tb);tile.setFocusable(true);tile.setClickable(true);tile.setId(View.generateViewId());
-            LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,dp(tileH),1f);if(index%cols!=cols-1)tp.rightMargin=dp(7);line.addView(tile,tp);
-            if(previous!=null){previous.setNextFocusRightId(tile.getId());tile.setNextFocusLeftId(previous.getId());}
-            TextView glyph=text(item[0],25,0xFFFFC66A,true);glyph.setGravity(Gravity.CENTER);tile.addView(glyph,new LinearLayout.LayoutParams(-1,dp(tileH-30)));
-            TextView label=text(item[1],9,Color.WHITE,true);label.setGravity(Gravity.CENTER);label.setMaxLines(2);label.setEllipsize(android.text.TextUtils.TruncateAt.END);tile.addView(label,new LinearLayout.LayoutParams(-1,dp(25)));
-            tile.setOnFocusChangeListener((v,f)->{GradientDrawable d=bg(f?0xFF493019:0xFF211A12,14);d.setStroke(dp(f?2:1),f?0xFFFFC84A:0xFF49351F);v.setBackground(d);});tile.setOnClickListener(v->navigateTo(target));
-            tiles.add(tile);previous=tile;index++;
+        TextView q=text("✦   EXPLORER",11,0xFFFFD18A,true);q.setLetterSpacing(.12f);q.setPadding(dp(2),dp(3),0,dp(7));list.addView(q,new LinearLayout.LayoutParams(-1,dp(31)));
+        LinearLayout grid=column();list.addView(grid,new LinearLayout.LayoutParams(-1,-2));String[][] quick=homeQuickCategories();int cols=Math.max(2,Math.min(4,appearanceGridColumns())),h=88,index=0;LinearLayout line=null;View previous=null;ArrayList<View> tiles=new ArrayList<>();
+        for(String[] item:quick){if(item==null||item.length<3||!getHomeCategories().contains(item[2]))continue;if(index%cols==0){line=row();LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,dp(h));if(index>0)rp.topMargin=dp(8);grid.addView(line,rp);previous=null;}
+            final String target=item[2];LinearLayout tile=column();tile.setGravity(Gravity.CENTER);tile.setPadding(dp(6),dp(6),dp(6),dp(5));int[] colors={0xFF493019,0xFF29271F,0xFF38251A,0xFF25221C};GradientDrawable tb=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{colors[index%colors.length],0xFF15110D});tb.setCornerRadius(dp(15));tb.setStroke(dp(1),0xFF5C4328);tile.setBackground(tb);tile.setFocusable(true);tile.setClickable(true);tile.setId(View.generateViewId());LinearLayout.LayoutParams tpp=new LinearLayout.LayoutParams(0,dp(h),1f);if(index%cols!=cols-1)tpp.rightMargin=dp(8);line.addView(tile,tpp);
+            if(previous!=null){previous.setNextFocusRightId(tile.getId());tile.setNextFocusLeftId(previous.getId());}TextView glyph=text(item[0],31,0xFFFFD18A,true);glyph.setGravity(Gravity.CENTER);tile.addView(glyph,new LinearLayout.LayoutParams(-1,dp(53)));TextView label=text(item[1],10,Color.WHITE,true);label.setGravity(Gravity.CENTER);label.setMaxLines(1);label.setEllipsize(android.text.TextUtils.TruncateAt.END);tile.addView(label,new LinearLayout.LayoutParams(-1,dp(22)));
+            tile.setOnFocusChangeListener((v,f)->{GradientDrawable d=bg(f?0xFF493019:0xFF211A12,15);d.setStroke(dp(f?2:1),f?0xFFFFC66A:0xFF49351F);v.setBackground(d);});tile.setOnClickListener(v->navigateTo(target));tiles.add(tile);previous=tile;index++;
         }
         if(!tiles.isEmpty())live.setNextFocusDownId(tiles.get(0).getId());homeRailFocusCards.clear();homeRailFocusCards.addAll(tiles);
-        ArrayList<MediaEntry> history=getHomeHistoryEntries(8);addHomeRail("▶  REPRENDRE",history,ACCENT);
-        ArrayList<MediaEntry> watched=getHomeMostWatchedEntries(8);addHomeRail("✦  À DÉCOUVRIR",watched,FOCUS_GOLD);
-        ArrayList<MediaEntry> favs=getHomeFavoriteEntries(8);addHomeRail("♡  MES FAVORIS",favs,CYAN);
-        addHomeWorldRegions(ACCENT);
-        TextView guide=text("▦  GUIDE TV  •  PROGRAMMES EN COURS",11,0xFFFFC66A,true);guide.setGravity(Gravity.CENTER_VERTICAL);guide.setPadding(dp(12),0,dp(12),0);guide.setBackground(bg(0xFF21190F,11));guide.setFocusable(true);guide.setClickable(true);LinearLayout.LayoutParams gp=new LinearLayout.LayoutParams(-1,dp(42));gp.topMargin=dp(9);list.addView(guide,gp);guide.setOnClickListener(v->navigateTo("GUIDE TV"));
+        addHomeRail("▶   REPRENDRE",getHomeHistoryEntries(8),ACCENT);addHomeRail("✦   À DÉCOUVRIR",getHomeMostWatchedEntries(8),FOCUS_GOLD);addHomeRail("♡   MES FAVORIS",getHomeFavoriteEntries(8),CYAN);addHomeWorldRegions(ACCENT);
+        TextView guide=text("▦   GUIDE TV  •  PROGRAMMES",11,0xFFFFD18A,true);guide.setGravity(Gravity.CENTER_VERTICAL);guide.setPadding(dp(14),0,dp(14),0);guide.setBackground(bg(0xFF292117,12));guide.setFocusable(true);guide.setClickable(true);LinearLayout.LayoutParams gp=new LinearLayout.LayoutParams(-1,dp(46));gp.topMargin=dp(10);list.addView(guide,gp);guide.setOnClickListener(v->navigateTo("GUIDE TV"));
     }
     private void renderHistory(){
         showLinearCatalog();try{renderHistoryContent();}catch(Exception historyError){
@@ -3301,7 +3298,16 @@ private boolean matchesAny(String value,String... terms){
         String selected=appearanceLayout();int checked=0;for(int i=0;i<ids.length;i++)if(ids[i].equals(selected)){checked=i;break;}
         new AlertDialog.Builder(this).setTitle("Disposition de l’accueil").setSingleChoiceItems(labels,checked,(dialog,which)->{prefs.edit().putString("appearance_layout",ids[which]).apply();dialog.dismiss();recreate();}).setNegativeButton("Annuler",null).show();
     }
-    private void showSettings(){String[] options={"Apparence et thèmes","Changer de profil (Adulte / Enfant)","Ajouter une playlist M3U","Gérer les playlists M3U","Connexion Xtream Codes","Configurer le guide TV (XMLTV)","Définir / modifier le code parental","Effacer l’historique et les reprises","Configurer la source MTV","MTv AutoPilot • Automatisation","MTv Smart Repair • Diagnostic","MTv Smart AdBlock • Protection Web"};new AlertDialog.Builder(this).setTitle("GLOBAL TV • Paramètres").setItems(options,(d,w)->{if(w==0){showAppearanceDialog();return;}if(w==1)showProfileDialog();else if(w==6)showPinDialog();else if(w==11){showSmartAdBlockDialog();}else runAdultSettingsAction(()->{if(w==2)showM3uDialog();else if(w==3)showPlaylistManager();else if(w==4)showXtreamDialog();else if(w==5)showEpgDialog();else if(w==7)showClearHistoryDialog();else if(w==8)showMtvPlaylistDialog();else if(w==9)showAutoPilotDialog();else if(w==10)showSmartRepairDialog();});}).show();}
+    private void addSettingsCard(LinearLayout parent,String glyph,String label,String subtitle,AlertDialog dialog,Runnable action){
+        LinearLayout card=row();card.setGravity(Gravity.CENTER_VERTICAL);card.setPadding(dp(13),dp(8),dp(12),dp(8));GradientDrawable d=bg(0xFF20201E,13);d.setStroke(dp(1),0xFF514331);card.setBackground(d);card.setFocusable(true);card.setClickable(true);
+        TextView icon=text(glyph,25,0xFFD8B887,true);icon.setGravity(Gravity.CENTER);card.addView(icon,new LinearLayout.LayoutParams(dp(42),dp(42)));
+        LinearLayout copy=column();copy.setGravity(Gravity.CENTER_VERTICAL);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,-2,1f);cp.leftMargin=dp(10);card.addView(copy,cp);
+        TextView title=text(label,12,0xFFF1ECE4,true);copy.addView(title);TextView detail=text(subtitle,9,0xFFB8B0A4,false);detail.setMaxLines(1);detail.setEllipsize(android.text.TextUtils.TruncateAt.END);copy.addView(detail);
+        TextView arrow=text("›",25,0xFFD8B887,true);card.addView(arrow,new LinearLayout.LayoutParams(dp(22),dp(38)));
+        card.setOnFocusChangeListener((v,focused)->{GradientDrawable state=bg(focused?0xFF3B3022:0xFF20201E,13);state.setStroke(dp(focused?2:1),focused?0xFFD8B887:0xFF514331);v.setBackground(state);});
+        card.setOnClickListener(v->{dialog.dismiss();action.run();});LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(62));p.bottomMargin=dp(7);parent.addView(card,p);
+    }
+    private void showSettings(){ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(true);LinearLayout panel=column();panel.setPadding(dp(5),dp(7),dp(5),dp(9));scroll.addView(panel);AlertDialog dialog=new AlertDialog.Builder(this).setTitle("MTv Standard  •  SIGNATURE").setView(scroll).setNegativeButton("Fermer",null).create();TextView heading=text("PERSONNALISATION",10,0xFFD8B887,true);heading.setLetterSpacing(.13f);heading.setPadding(dp(3),dp(12),0,dp(7));panel.addView(heading,new LinearLayout.LayoutParams(-1,dp(32)));addSettingsCard(panel,"🎨","Apparence et thèmes","Couleurs et disposition",dialog,()->showAppearanceDialog());addSettingsCard(panel,"👤","Profil","Adulte / Enfant",dialog,()->showProfileDialog());TextView heading=text("SOURCES & PROGRAMMES",10,0xFFD8B887,true);heading.setLetterSpacing(.13f);heading.setPadding(dp(3),dp(12),0,dp(7));panel.addView(heading,new LinearLayout.LayoutParams(-1,dp(32)));addSettingsCard(panel,"＋","Ajouter une playlist","Charger une source M3U",dialog,()->runAdultSettingsAction(()->showM3uDialog()));addSettingsCard(panel,"▤","Gérer les playlists","Sources enregistrées",dialog,()->runAdultSettingsAction(()->showPlaylistManager()));addSettingsCard(panel,"◈","Connexion Xtream","Identifiants fournisseur",dialog,()->runAdultSettingsAction(()->showXtreamDialog()));addSettingsCard(panel,"▦","Guide TV","Programme XMLTV",dialog,()->runAdultSettingsAction(()->showEpgDialog()));addSettingsCard(panel,"🌐","Source MTV","Playlist MTv",dialog,()->runAdultSettingsAction(()->showMtvPlaylistDialog()));TextView heading=text("SÉCURITÉ",10,0xFFD8B887,true);heading.setLetterSpacing(.13f);heading.setPadding(dp(3),dp(12),0,dp(7));panel.addView(heading,new LinearLayout.LayoutParams(-1,dp(32)));addSettingsCard(panel,"⌑","Code parental","Accès et profils",dialog,()->showPinDialog());addSettingsCard(panel,"🛡","Smart AdBlock","Protection Web",dialog,()->showSmartAdBlockDialog());TextView heading=text("INTELLIGENCE",10,0xFFD8B887,true);heading.setLetterSpacing(.13f);heading.setPadding(dp(3),dp(12),0,dp(7));panel.addView(heading,new LinearLayout.LayoutParams(-1,dp(32)));addSettingsCard(panel,"✦","MTv AutoPilot","Automatisation des sources",dialog,()->runAdultSettingsAction(()->showAutoPilotDialog()));addSettingsCard(panel,"⚙","MTv Smart Repair","Diagnostic et stabilité",dialog,()->runAdultSettingsAction(()->showSmartRepairDialog()));TextView heading=text("DONNÉES",10,0xFFD8B887,true);heading.setLetterSpacing(.13f);heading.setPadding(dp(3),dp(12),0,dp(7));panel.addView(heading,new LinearLayout.LayoutParams(-1,dp(32)));addSettingsCard(panel,"◷","Historique","Effacer reprises et historique",dialog,()->runAdultSettingsAction(()->showClearHistoryDialog()));dialog.show();}
     private String buildSmartRepairExport(){
         return "MTv Smart Repair • Rapport de diagnostic\n\n"
             +PlaybackDiagnostics.buildReport(this)+"\n\n"+PerformanceDiagnostics.buildReport(this)+"\n\n"+AutoPilotAdvisor.buildReport(this)
