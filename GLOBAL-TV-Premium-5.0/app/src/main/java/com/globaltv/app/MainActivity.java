@@ -2129,6 +2129,8 @@ private boolean matchesAny(String value,String... terms){
     }
     private void renderList(){
         if(catalogContainer==null||catalogAdapter==null)return;
+        // A WebView section must never trigger a full M3U/category scan.
+        if(isWebSection(section)){catalogRequestId++;return;}
         if(section.equals("HISTORIQUE")){catalogRequestId++;showLinearCatalog();renderHistory();return;}
         if(section.equals("GUIDE TV")){catalogRequestId++;showLinearCatalog();renderEpgGuide();return;}
         String query=search==null?"":search.getText().toString().trim().toLowerCase(Locale.ROOT);
@@ -2845,12 +2847,14 @@ private boolean matchesAny(String value,String... terms){
     private String webUrlFor(String target){if("MITV".equals(target))return "https://witv.channel/";if("WITV".equals(target))return "https://wiflix.mov/";if("FRSTV".equals(target))return "https://french-stream.net/";if("FSLIVE".equals(target))return "https://fstv.one/";if("EPI XTV".equals(target))return "https://www.xnxx.com/";if("DUDETV".equals(target))return "https://theporndude.com/";if("BRAFLIX".equals(target))return "https://braflix.uk/";return "https://oxax.tv/";}
     private boolean isAllowedWebNavigation(String targetUrl){
         try{
-            Uri target=Uri.parse(targetUrl);
-            String scheme=target.getScheme(),host=target.getHost();
-            if(host==null||!("http".equalsIgnoreCase(scheme)||"https".equalsIgnoreCase(scheme)))return false;
-            // Ne pas confondre navigation externe légitime et publicité : les domaines connus
-            // sont filtrés par SmartAdBlock, tandis que les CDN/lecteurs multi-domaines restent accessibles.
-            return !isBlockedAdRequest(targetUrl);
+            Uri target=Uri.parse(targetUrl),current=Uri.parse(activeWebUrl);
+            String scheme=target.getScheme(),host=target.getHost(),currentHost=current.getHost();
+            if(host==null||currentHost==null||!("http".equalsIgnoreCase(scheme)||"https".equalsIgnoreCase(scheme)))return false;
+            host=host.toLowerCase(Locale.ROOT);currentHost=currentHost.toLowerCase(Locale.ROOT);
+            // Politique de référence : une navigation principale reste sur le site courant
+            // ou un sous-domaine de celui-ci. Les CDN/iframes et ressources vidéo restent
+            // chargés comme sous-ressources et ne sont pas concernés par cette règle.
+            return host.equals(currentHost)||host.endsWith("."+currentHost)||currentHost.endsWith("."+host);
         }catch(Exception ignored){return false;}
     }
     private void installWebAdAndVideoControls(WebView view){
