@@ -1821,12 +1821,12 @@ private boolean matchesAny(String value,String... terms){
         LinearLayout.LayoutParams heroParams=new LinearLayout.LayoutParams(-1,dp(appearanceHeroHeight(138)));heroParams.bottomMargin=dp(10);list.addView(hero,heroParams);
         LinearLayout copy=column();copy.setGravity(Gravity.CENTER_VERTICAL);hero.addView(copy,new LinearLayout.LayoutParams(0,-1,1f));
         TextView welcome=text("Bienvenue sur MTv",17,Color.WHITE,true);welcome.setMaxLines(1);copy.addView(welcome,new LinearLayout.LayoutParams(-1,dp(27)));
-        TextView welcomeHint=text("Vos chaînes et vos découvertes, réunies au même endroit.",10,0xFFB8C6D8,false);welcomeHint.setMaxLines(2);copy.addView(welcomeHint,new LinearLayout.LayoutParams(-1,dp(30)));
+        TextView welcomeHint=text("Direct • Films • Séries",10,0xFFB8C6D8,false);welcomeHint.setMaxLines(2);copy.addView(welcomeHint,new LinearLayout.LayoutParams(-1,dp(30)));
         TextView live=text("▶  REGARDER LE DIRECT",10,0xFF1B1008,true);live.setId(View.generateViewId());live.setGravity(Gravity.CENTER);live.setBackground(bg(ACCENT,10));live.setTextColor(Color.BLACK);live.setFocusable(true);live.setClickable(true);LinearLayout.LayoutParams liveParams=new LinearLayout.LayoutParams(dp(174),dp(36));liveParams.topMargin=dp(5);copy.addView(live,liveParams);live.setOnFocusChangeListener((v,f)->stylePlayerButton((TextView)v,f));live.setOnClickListener(v->navigateTo("TV EN DIRECT"));
         LinearLayout signalPanel=column();signalPanel.setGravity(Gravity.CENTER);hero.addView(signalPanel,new LinearLayout.LayoutParams(dp(116),-1));addSignalMeter(signalPanel,ACCENT);
         addHomeDateWeather();
         if(search!=null)search.setNextFocusDownId(live.getId());
-        TextView categoryHeading=text("✨",18,CYAN,true);categoryHeading.setId(View.generateViewId());categoryHeading.setFocusable(false);categoryHeading.setLetterSpacing(0.1f);list.addView(categoryHeading,new LinearLayout.LayoutParams(-1,dp(34)));
+        TextView categoryHeading=text("✦  EXPLORER",12,ACCENT,true);categoryHeading.setId(View.generateViewId());categoryHeading.setFocusable(false);categoryHeading.setLetterSpacing(0.1f);list.addView(categoryHeading,new LinearLayout.LayoutParams(-1,dp(34)));
         LinearLayout categoryGrid=column();list.addView(categoryGrid,new LinearLayout.LayoutParams(-1,-2));
         String[][] quick=homeQuickCategories();int[] warm={ACCENT,CYAN,FOCUS_GOLD,PANEL};int cols=appearanceGridColumns();int tileHeight=appearanceTileHeight(78);boolean horizontalTiles="command".equals(appearanceLayout())||"split".equals(appearanceLayout())||"cards".equals(appearanceLayout());View previous=null;ArrayList<View> homeCategoryTiles=new ArrayList<>();LinearLayout categoryRow=null;
         for(String[] item:quick){if(!getHomeCategories().contains(item[2]))continue;int visibleIndex=homeCategoryTiles.size();if(visibleIndex%cols==0){categoryRow=row();LinearLayout.LayoutParams rowParams=new LinearLayout.LayoutParams(-1,dp(tileHeight));if(visibleIndex>0)rowParams.topMargin=dp("cinema".equals(appearanceLayout())||"focus".equals(appearanceLayout())?12:7);categoryGrid.addView(categoryRow,rowParams);previous=null;}
@@ -1839,7 +1839,8 @@ private boolean matchesAny(String value,String... terms){
         }
         if(!homeCategoryTiles.isEmpty())live.setNextFocusDownId(homeCategoryTiles.get(0).getId());
         homeRailFocusCards.clear();homeRailFocusCards.addAll(homeCategoryTiles);
-        ArrayList<MediaEntry> history=getHomeHistoryEntries(8);addHomeRail("REPRENDRE LA LECTURE",history,ACCENT);
+        ArrayList<MediaEntry> history=getHomeHistoryEntries(8);addHomeRail("REPRENDRE",history,ACCENT);
+        ArrayList<MediaEntry> watched=getHomeMostWatchedEntries(8);addHomeRail("À LA UNE",watched,FOCUS_GOLD);
         ArrayList<MediaEntry> favs=getHomeFavoriteEntries(8);addHomeRail("MES FAVORIS",favs,CYAN);
         addHomeWorldRegions(ACCENT);
     }
@@ -2895,12 +2896,15 @@ private boolean matchesAny(String value,String... terms){
             "function partial(e){var r=e.getBoundingClientRect(),w=innerWidth||d.documentElement.clientWidth,h=innerHeight||d.documentElement.clientHeight,a=r.width*r.height;return a>9000&&a<w*h*.82&&r.bottom>0&&r.right>0&&r.top<h&&r.left<w;}"+
             "function hide(e){if(!e||e===d.body||e===d.documentElement)return;e.setAttribute('data-mtv-ad-hidden','1');e.style.setProperty('display','none','important');e.style.setProperty('visibility','hidden','important');}"+
             "function scan(){try{"+
+            "var adWords=/advert|publicit|sponsor|promotion|promo code|claim your bonus|claim bonus|réclamez votre bonus|félicitations|congratulations|trending now|confirm to continue|confirmer pour continuer|bonus|reward|récompense|spin to win|casino|jackpot/i;"+
             "var close=d.querySelectorAll('button,[role=button],a,[aria-label],[title]');"+
             "for(var i=0;i<close.length;i++){var b=close[i];if(!visible(b))continue;var label=((b.getAttribute('aria-label')||'')+' '+(b.getAttribute('title')||'')+' '+(b.innerText||b.textContent||'')).trim();if(!/^(×|✕|x|close|fermer|dismiss|no thanks|non merci)$/i.test(label))continue;"+
-            "var p=b;for(var n=0;n<5&&p&&p!==d.body;n++,p=p.parentElement){if(visible(p)&&floating(p)&&partial(p)){var attrs=((p.id||'')+' '+(p.className||'')+' '+(p.getAttribute('data-ad')||'')).toString();if(/ad|advert|pub|popup|popunder|sponsor|promo|banner|commercial/i.test(attrs)||p.querySelector('iframe, [data-ad], [class*=ad], [id*=ad]'))hide(p);break;}}"+
+            "var p=b;for(var n=0;n<6&&p&&p!==d.body;n++,p=p.parentElement){if(visible(p)&&floating(p)&&partial(p)){var attrs=((p.id||'')+' '+(p.className||'')+' '+(p.getAttribute('data-ad')||'')+' '+(p.innerText||p.textContent||'').slice(0,500)).toString();if(adWords.test(attrs)||/ad|advert|pub|popup|popunder|sponsor|promo|banner|commercial/i.test(attrs)||p.querySelector('iframe, [data-ad], [class*=advert], [id*=advert]'))hide(p);break;}}"+
             "}"+
-            "var marked=d.querySelectorAll('[data-ad], [data-ad-slot], [id*=advert i], [class*=advert i], [id*=popunder i], [class*=popunder i]');"+
+            "var marked=d.querySelectorAll('[data-ad], [data-ad-slot], [id*=advert i], [class*=advert i], [id*=popunder i], [class*=popunder i], [aria-label*=advert i], [aria-label*=publicit i]');"+
             "for(var j=0;j<marked.length;j++){var e=marked[j];if(visible(e)&&floating(e)&&partial(e))hide(e);}"+
+            "var overlays=d.querySelectorAll('[role=dialog],[aria-modal=true],[class*=modal i],[class*=overlay i],[id*=modal i],[id*=overlay i],[class*=interstitial i]');"+
+            "for(var k=0;k<overlays.length;k++){var o=overlays[k];if(!visible(o)||!partial(o))continue;var os=getComputedStyle(o),txt=((o.innerText||o.textContent||'').slice(0,900));if((os.position==='fixed'||parseInt(os.zIndex||'0',10)>=100)&&adWords.test(txt)&&!o.querySelector('video'))hide(o);}"+
             "}catch(ignore){}}"+
             "if(!d.getElementById('mtv-ad-guard-style')){var st=d.createElement('style');st.id='mtv-ad-guard-style';st.textContent='[data-mtv-ad-hidden=\"1\"]{display:none!important;visibility:hidden!important;pointer-events:none!important;}';(d.head||d.documentElement).appendChild(st);}"+
             "if(!window.__mtvAdGuard){window.__mtvAdGuard=true;var queued=false,last=0;var mo=new MutationObserver(function(){if(queued)return;var now=Date.now();if(now-last<700)return;queued=true;setTimeout(function(){queued=false;last=Date.now();scan();},700);});mo.observe(d.documentElement,{childList:true,subtree:true});d.addEventListener('DOMContentLoaded',scan,{once:true});d.addEventListener('play',function(ev){var v=ev.target;if(v&&v.tagName==='VIDEO'){try{if(!d.fullscreenElement&&v.requestFullscreen){var p=v.requestFullscreen();if(p&&p.catch)p.catch(function(){});}}catch(ignore){}}},true);}"+
