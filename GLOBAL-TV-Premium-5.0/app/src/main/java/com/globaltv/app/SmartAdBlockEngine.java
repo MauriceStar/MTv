@@ -9,10 +9,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 
-/**
- * MTv Smart AdBlock: local, Pi-hole-inspired domain sinkhole for WebView requests.
- * No remote DNS, VPN, server, or runtime list download is required.
- */
+/** Local Pi-hole-inspired filter for MTv WebView requests. */
 public final class SmartAdBlockEngine {
     private static final String PREFS = "mtv_smart_adblock";
     private static final String KEY_ENABLED = "enabled";
@@ -23,46 +20,50 @@ public final class SmartAdBlockEngine {
     private static final AtomicLong CHECKED = new AtomicLong();
 
     private static final Set<String> CORE = immutable(
-        "doubleclick.net", "googlesyndication.com", "googleadservices.com",
-        "googletagservices.com", "adservice.google.com", "adnxs.com",
-        "adsrvr.org", "amazon-adsystem.com", "criteo.com", "taboola.com",
-        "outbrain.com", "mgid.com", "smartadserver.com", "adroll.com",
-        "media.net", "revcontent.com", "popads.net", "popcash.net",
-        "propellerads.com", "exoclick.com", "trafficjunky.net", "adsterra.com",
-        "hilltopads.com", "monetag.com", "onclicka.com", "juicyads.com",
-        "ad-maven.com", "adcash.com", "adskeeper.co.uk", "pushground.com",
-        "richpush.co", "evadav.com", "trafficstars.com", "plugrush.com",
-        "bidgear.com", "adsco.re", "yllix.com", "a-ads.com", "adform.net",
-        "zedo.com", "rubiconproject.com", "pubmatic.com", "openx.net",
-        "sharethrough.com", "indexexchange.com", "lijit.com", "yieldmo.com",
-        "undertone.com", "33across.com", "teads.tv", "themoneytizer.com",
-        "ezoic.net", " adf.ly".trim(), "adfoc.us", "linkvertise.com",
-        "shorte.st", "clk.sh", " ouo.io".trim(), "bc.vc", "exe.io",
-        "adclick.g.doubleclick.net", "pagead2.googlesyndication.com",
-        "securepubads.g.doubleclick.net", "popunder.net", "popads.org",
-        "popcash.net", "onclick.com", "onclickads.net", " pop.bid".trim()
+        "doubleclick.net","googlesyndication.com","googleadservices.com","googletagservices.com",
+        "adservice.google.com","adnxs.com","adsrvr.org","amazon-adsystem.com","criteo.com",
+        "taboola.com","outbrain.com","mgid.com","smartadserver.com","adroll.com","media.net",
+        "revcontent.com","inmobi.com","appsflyer.com","adjust.com","branch.io",
+        "popads.net","popcash.net","propellerads.com","exoclick.com","trafficjunky.net",
+        "adsterra.com","hilltopads.com","monetag.com","onclicka.com","juicyads.com",
+        "ad-maven.com","adcash.com","adskeeper.co.uk","pushground.com","richpush.co",
+        "evadav.com","trafficstars.com","plugrush.com","bidgear.com","adsco.re",
+        "yllix.com","a-ads.com","adform.net","zedo.com","rubiconproject.com","pubmatic.com",
+        "openx.net","sharethrough.com","indexexchange.com","lijit.com","yieldmo.com",
+        "undertone.com","33across.com","teads.tv","themoneytizer.com","ezoic.net",
+        "bidvertiser.com","adf.ly","adfoc.us","linkvertise.com","shorte.st","clk.sh",
+        "ouo.io","bc.vc","exe.io","adclick.g.doubleclick.net",
+        "pagead2.googlesyndication.com","securepubads.g.doubleclick.net",
+        "popunder.net","popads.org","onclick.com","onclickads.net","pop.bid",
+        "adserver.com","adserver.net","advertising.com","advertising.net",
+        "bannerconnect.net","adnetwork.com","adtracking.com","tracking202.com"
     );
 
     private static final Set<String> STRICT = immutable(
-        "scorecardresearch.com", "quantserve.com", "bluekai.com",
-        "demdex.net", "omtrdc.net", "everesttech.net", "moatads.com",
-        "doubleverify.com", "adsafeprotected.com", "branch.io",
-        "kochava.com", "singular.net", "tapad.com", "blueconic.net",
-        "hotjar.com", "clarity.ms", "mixpanel.com", "segment.io",
-        "segment.com", "amplitude.com", "newrelic.com", "mouseflow.com"
+        "scorecardresearch.com","quantserve.com","bluekai.com","demdex.net",
+        "omtrdc.net","everesttech.net","moatads.com","doubleverify.com",
+        "adsafeprotected.com","branch.io","kochava.com","singular.net","tapad.com",
+        "blueconic.net","hotjar.com","clarity.ms","analytics.yahoo.com",
+        "mixpanel.com","segment.io","segment.com","amplitude.com","newrelic.com",
+        "mouseflow.com"
     );
 
     private static volatile RuleCache ruleCache;
+
     private static final class RuleCache {
+        final boolean enabled;
+        final String mode;
         final String allowRaw;
         final String denyRaw;
         final Set<String> allow;
         final Set<String> deny;
-        RuleCache(String allowRaw, String denyRaw) {
-            this.allowRaw = allowRaw;
-            this.denyRaw = denyRaw;
-            this.allow = parseDomains(allowRaw);
-            this.deny = parseDomains(denyRaw);
+        RuleCache(SharedPreferences p) {
+            enabled = p.getBoolean(KEY_ENABLED, true);
+            mode = p.getString(KEY_MODE, "balanced");
+            allowRaw = p.getString(KEY_ALLOW, "");
+            denyRaw = p.getString(KEY_DENY, "");
+            allow = parseDomains(allowRaw);
+            deny = parseDomains(denyRaw);
         }
     }
 
@@ -89,15 +90,12 @@ public final class SmartAdBlockEngine {
     }
 
     private static RuleCache rules(Context context) {
-        SharedPreferences p = prefs(context);
-        String allowRaw = p.getString(KEY_ALLOW, "");
-        String denyRaw = p.getString(KEY_DENY, "");
         RuleCache cached = ruleCache;
-        if (cached == null || !cached.allowRaw.equals(allowRaw) || !cached.denyRaw.equals(denyRaw)) {
+        if (cached == null) {
             synchronized (SmartAdBlockEngine.class) {
                 cached = ruleCache;
-                if (cached == null || !cached.allowRaw.equals(allowRaw) || !cached.denyRaw.equals(denyRaw)) {
-                    cached = new RuleCache(allowRaw, denyRaw);
+                if (cached == null) {
+                    cached = new RuleCache(prefs(context));
                     ruleCache = cached;
                 }
             }
@@ -105,26 +103,35 @@ public final class SmartAdBlockEngine {
         return cached;
     }
 
+    private static void invalidateRules() { ruleCache = null; }
+
     public static boolean isEnabled(Context context) {
-        return context != null && prefs(context).getBoolean(KEY_ENABLED, true);
+        return context != null && rules(context).enabled;
     }
 
     public static void setEnabled(Context context, boolean enabled) {
-        if (context != null) prefs(context).edit().putBoolean(KEY_ENABLED, enabled).apply();
+        if (context != null) {
+            prefs(context).edit().putBoolean(KEY_ENABLED, enabled).apply();
+            invalidateRules();
+        }
     }
 
     public static String getMode(Context context) {
-        return context == null ? "balanced" : prefs(context).getString(KEY_MODE, "balanced");
+        return context == null ? "balanced" : rules(context).mode;
     }
 
     public static void setMode(Context context, String mode) {
-        if (context != null) prefs(context).edit()
-            .putString(KEY_MODE, "strict".equals(mode) ? "strict" : "balanced").apply();
+        if (context != null) {
+            prefs(context).edit().putString(KEY_MODE, "strict".equals(mode) ? "strict" : "balanced").apply();
+            invalidateRules();
+        }
     }
 
-    /** Returns true only for a host on a local deny list; allow rules always take precedence. */
+    /** Restores host, host-prefix, URL-path and query-parameter checks from the earlier MTv filter. */
     public static boolean shouldBlock(Context context, String rawUrl) {
-        if (context == null || rawUrl == null || !isEnabled(context)) return false;
+        if (context == null || rawUrl == null) return false;
+        RuleCache cache = rules(context);
+        if (!cache.enabled) return false;
         CHECKED.incrementAndGet();
         try {
             Uri uri = Uri.parse(rawUrl);
@@ -134,10 +141,27 @@ public final class SmartAdBlockEngine {
             while (host.endsWith(".")) host = host.substring(0, host.length() - 1);
             if (host.isEmpty()) return false;
 
-            RuleCache cache = rules(context);
+            // User allowlist always wins, including over built-in rules.
             if (matches(cache.allow, host)) return false;
+
             boolean blocked = matches(cache.deny, host) || matches(CORE, host);
-            if (!blocked && "strict".equals(getMode(context))) blocked = matches(STRICT, host);
+            if (!blocked && "strict".equals(cache.mode)) blocked = matches(STRICT, host);
+
+            // Restore the earlier host-prefix heuristics.
+            if (!blocked) {
+                blocked = host.startsWith("ads.") || host.startsWith("adserver.")
+                    || host.startsWith("tracker.") || host.startsWith("pop.")
+                    || host.startsWith("adservice.");
+            }
+
+            // Restore path/query checks that were lost when the old filter was replaced.
+            if (!blocked) {
+                String path = uri.getPath() == null ? "" : uri.getPath().toLowerCase(Locale.ROOT);
+                String query = uri.getQuery() == null ? "" : uri.getQuery().toLowerCase(Locale.ROOT);
+                blocked = path.matches(".*(/|^)(ads?|advert|advertising|popunder|popup|prebid|vast|vpaid)(/|\\\\.|$).*")
+                    || query.contains("adunit=") || query.contains("ad_slot=") || query.contains("popunder=");
+            }
+
             if (blocked) BLOCKED.incrementAndGet();
             return blocked;
         } catch (RuntimeException ignored) {
@@ -182,6 +206,7 @@ public final class SmartAdBlockEngine {
         if (colon >= 0) domain = domain.substring(0, colon);
         if (domain.startsWith("*.")) domain = domain.substring(2);
         if (!validDomain(domain)) return false;
+
         SharedPreferences p = prefs(context);
         Set<String> values = new HashSet<>(parseDomains(p.getString(key, "")));
         values.add(domain);
@@ -191,7 +216,7 @@ public final class SmartAdBlockEngine {
             joined.append(item);
         }
         p.edit().putString(key, joined.toString()).apply();
-        ruleCache = null;
+        invalidateRules();
         return true;
     }
 
