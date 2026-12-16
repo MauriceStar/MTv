@@ -158,7 +158,7 @@ public final class SmartAdBlockEngine {
             if (!blocked) {
                 String path = uri.getPath() == null ? "" : uri.getPath().toLowerCase(Locale.ROOT);
                 String query = uri.getQuery() == null ? "" : uri.getQuery().toLowerCase(Locale.ROOT);
-                blocked = path.matches(".*(/|^)(ads?|advert|advertising|popunder|popup|prebid|vast|vpaid)(/|\\\\.|$).*")
+                blocked = path.matches(".*(/|^)(ads?|advert|advertising|popunder|popup|prebid|vast|vpaid)(/|\\.|$).*")
                     || query.contains("adunit=") || query.contains("ad_slot=") || query.contains("popunder=");
             }
 
