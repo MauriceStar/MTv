@@ -1819,34 +1819,39 @@ private boolean matchesAny(String value,String... terms){
     private void renderHome(){
         showLinearCatalog();if(list==null)return;list.removeAllViews();homeRailFocusCards.clear();
         if(chipScroll!=null)chipScroll.setVisibility(View.GONE);
-        LinearLayout hero=row();hero.setGravity(Gravity.CENTER_VERTICAL);GradientDrawable heroBg=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{PANEL,CARD,BG});heroBg.setCornerRadius(dp(18));hero.setBackground(heroBg);hero.setPadding(dp(18),dp(12),dp(15),dp(12));
-        LinearLayout.LayoutParams heroParams=new LinearLayout.LayoutParams(-1,dp(appearanceHeroHeight(138)));heroParams.bottomMargin=dp(10);list.addView(hero,heroParams);
+        // MTv Standard — accueil éditorial compact, lisible à la télécommande.
+        LinearLayout hero=row();hero.setGravity(Gravity.CENTER_VERTICAL);hero.setPadding(dp(20),dp(12),dp(16),dp(12));
+        GradientDrawable heroBg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xFF352414,0xFF19130D,0xFF0B0907});heroBg.setCornerRadius(dp(20));heroBg.setStroke(dp(1),0xFF80551F);hero.setBackground(heroBg);
+        LinearLayout.LayoutParams heroParams=new LinearLayout.LayoutParams(-1,dp(appearanceHeroHeight(132)));heroParams.bottomMargin=dp(10);list.addView(hero,heroParams);
         LinearLayout copy=column();copy.setGravity(Gravity.CENTER_VERTICAL);hero.addView(copy,new LinearLayout.LayoutParams(0,-1,1f));
-        TextView welcome=text("Bienvenue sur MTv",17,Color.WHITE,true);welcome.setMaxLines(1);copy.addView(welcome,new LinearLayout.LayoutParams(-1,dp(27)));
-        TextView welcomeHint=text("Direct • Films • Séries",10,0xFFB8C6D8,false);welcomeHint.setMaxLines(2);copy.addView(welcomeHint,new LinearLayout.LayoutParams(-1,dp(30)));
-        TextView live=text("▶  REGARDER LE DIRECT",10,0xFF1B1008,true);live.setId(View.generateViewId());live.setGravity(Gravity.CENTER);live.setBackground(bg(ACCENT,10));live.setTextColor(Color.BLACK);live.setFocusable(true);live.setClickable(true);LinearLayout.LayoutParams liveParams=new LinearLayout.LayoutParams(dp(174),dp(36));liveParams.topMargin=dp(5);copy.addView(live,liveParams);live.setOnFocusChangeListener((v,f)->stylePlayerButton((TextView)v,f));live.setOnClickListener(v->navigateTo("TV EN DIRECT"));
-        LinearLayout signalPanel=column();signalPanel.setGravity(Gravity.CENTER);hero.addView(signalPanel,new LinearLayout.LayoutParams(dp(116),-1));addSignalMeter(signalPanel,ACCENT);
+        TextView eyebrow=text("MTv  •  VOTRE UNIVERS",9,0xFFFFC66A,true);eyebrow.setLetterSpacing(.14f);copy.addView(eyebrow);
+        TextView welcome=text("Tout votre divertissement",18,Color.WHITE,true);welcome.setMaxLines(1);welcome.setEllipsize(android.text.TextUtils.TruncateAt.END);LinearLayout.LayoutParams wp=new LinearLayout.LayoutParams(-1,dp(30));wp.topMargin=dp(3);copy.addView(welcome,wp);
+        TextView hint=text("Le direct, les films et vos découvertes.",10,0xFFD4C3AD,false);hint.setMaxLines(1);copy.addView(hint);
+        TextView live=text("▶  REGARDER",10,0xFF171008,true);live.setGravity(Gravity.CENTER);live.setBackground(bg(0xFFFFB84A,10));live.setFocusable(true);live.setClickable(true);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(126),dp(34));lp.topMargin=dp(7);copy.addView(live,lp);live.setOnClickListener(v->navigateTo("TV EN DIRECT"));live.setOnFocusChangeListener((v,f)->stylePlayerButton((TextView)v,f));
+        LinearLayout signal=column();signal.setGravity(Gravity.CENTER);hero.addView(signal,new LinearLayout.LayoutParams(dp(104),-1));addSignalMeter(signal,ACCENT);
         addHomeDateWeather();
         if(search!=null)search.setNextFocusDownId(live.getId());
-        TextView categoryHeading=text("✦  EXPLORER",12,ACCENT,true);categoryHeading.setId(View.generateViewId());categoryHeading.setFocusable(false);categoryHeading.setLetterSpacing(0.1f);list.addView(categoryHeading,new LinearLayout.LayoutParams(-1,dp(34)));
-        LinearLayout categoryGrid=column();list.addView(categoryGrid,new LinearLayout.LayoutParams(-1,-2));
-        String[][] quick=homeQuickCategories();int[] warm={ACCENT,CYAN,FOCUS_GOLD,PANEL};int cols=appearanceGridColumns();int tileHeight=appearanceTileHeight(78);boolean horizontalTiles="command".equals(appearanceLayout())||"split".equals(appearanceLayout())||"cards".equals(appearanceLayout());View previous=null;ArrayList<View> homeCategoryTiles=new ArrayList<>();LinearLayout categoryRow=null;
-        for(String[] item:quick){if(!getHomeCategories().contains(item[2]))continue;int visibleIndex=homeCategoryTiles.size();if(visibleIndex%cols==0){categoryRow=row();LinearLayout.LayoutParams rowParams=new LinearLayout.LayoutParams(-1,dp(tileHeight));if(visibleIndex>0)rowParams.topMargin=dp("cinema".equals(appearanceLayout())||"focus".equals(appearanceLayout())?12:7);categoryGrid.addView(categoryRow,rowParams);previous=null;}
-            LinearLayout tile=horizontalTiles?row():column();tile.setId(View.generateViewId());tile.setGravity(Gravity.CENTER);tile.setPadding(dp(7),dp(5),dp(7),dp(5));GradientDrawable tileBg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{warm[visibleIndex%warm.length],PANEL});tileBg.setCornerRadius(dp("gallery".equals(appearanceLayout())?17:12));tile.setBackground(tileBg);tile.setFocusable(true);tile.setClickable(true);
-            LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,dp(tileHeight),1f);if(visibleIndex%cols!=cols-1)tp.rightMargin=dp("compact".equals(appearanceLayout())||"panorama".equals(appearanceLayout())?4:8);categoryRow.addView(tile,tp);
-            if(previous==null){if(visibleIndex==0)tile.setNextFocusUpId(live.getId());}else{previous.setNextFocusRightId(tile.getId());tile.setNextFocusLeftId(previous.getId());}
-            TextView glyph=text(item[0],horizontalTiles?19:("focus".equals(appearanceLayout())?31:25),CYAN,true);glyph.setGravity(Gravity.CENTER);tile.addView(glyph,new LinearLayout.LayoutParams(horizontalTiles?dp(38):-1,horizontalTiles?-1:dp(tileHeight-29)));
-            TextView label=text(item[1],horizontalTiles?10:("compact".equals(appearanceLayout())?8:9),Color.WHITE,true);label.setGravity(Gravity.CENTER);label.setMaxLines(2);label.setEllipsize(android.text.TextUtils.TruncateAt.END);tile.addView(label,new LinearLayout.LayoutParams(horizontalTiles?0:-1,horizontalTiles?-2:dp(26),horizontalTiles?1f:0f));
-            tile.setOnFocusChangeListener((v,focused)->{if(focused){GradientDrawable d=bg(ACCENT,12);d.setStroke(dp(2),FOCUS_GOLD);v.setBackground(d);}else v.setBackground(tileBg);});tile.setOnClickListener(v->navigateTo(item[2]));homeCategoryTiles.add(tile);previous=tile;
+        TextView quickTitle=text("✦  ACCÈS RAPIDES",11,0xFFFFC66A,true);quickTitle.setPadding(dp(2),dp(4),0,dp(5));list.addView(quickTitle,new LinearLayout.LayoutParams(-1,dp(29)));
+        LinearLayout grid=column();list.addView(grid,new LinearLayout.LayoutParams(-1,-2));
+        String[][] quick=homeQuickCategories();int cols=Math.max(2,Math.min(4,appearanceGridColumns()));int tileH=appearanceTileHeight(76);int index=0;LinearLayout line=null;View previous=null;ArrayList<View> tiles=new ArrayList<>();
+        for(String[] item:quick){if(item==null||item.length<3||!getHomeCategories().contains(item[2]))continue;
+            if(index%cols==0){line=row();LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,dp(tileH));if(index>0)rp.topMargin=dp(7);grid.addView(line,rp);previous=null;}
+            final String target=item[2];LinearLayout tile=column();tile.setGravity(Gravity.CENTER);tile.setPadding(dp(5),dp(5),dp(5),dp(4));
+            int[] colors={0xFF4A321A,0xFF273329,0xFF33291D,0xFF28231B};GradientDrawable tb=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{colors[index%colors.length],0xFF17130F});tb.setCornerRadius(dp(14));tb.setStroke(dp(1),0xFF49351F);tile.setBackground(tb);tile.setFocusable(true);tile.setClickable(true);tile.setId(View.generateViewId());
+            LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,dp(tileH),1f);if(index%cols!=cols-1)tp.rightMargin=dp(7);line.addView(tile,tp);
+            if(previous!=null){previous.setNextFocusRightId(tile.getId());tile.setNextFocusLeftId(previous.getId());}
+            TextView glyph=text(item[0],25,0xFFFFC66A,true);glyph.setGravity(Gravity.CENTER);tile.addView(glyph,new LinearLayout.LayoutParams(-1,dp(tileH-30)));
+            TextView label=text(item[1],9,Color.WHITE,true);label.setGravity(Gravity.CENTER);label.setMaxLines(2);label.setEllipsize(android.text.TextUtils.TruncateAt.END);tile.addView(label,new LinearLayout.LayoutParams(-1,dp(25)));
+            tile.setOnFocusChangeListener((v,f)->{GradientDrawable d=bg(f?0xFF493019:0xFF211A12,14);d.setStroke(dp(f?2:1),f?0xFFFFC84A:0xFF49351F);v.setBackground(d);});tile.setOnClickListener(v->navigateTo(target));
+            tiles.add(tile);previous=tile;index++;
         }
-        if(!homeCategoryTiles.isEmpty())live.setNextFocusDownId(homeCategoryTiles.get(0).getId());
-        homeRailFocusCards.clear();homeRailFocusCards.addAll(homeCategoryTiles);
-        ArrayList<MediaEntry> history=getHomeHistoryEntries(8);addHomeRail("REPRENDRE",history,ACCENT);
-        ArrayList<MediaEntry> watched=getHomeMostWatchedEntries(8);addHomeRail("À LA UNE",watched,FOCUS_GOLD);
-        ArrayList<MediaEntry> favs=getHomeFavoriteEntries(8);addHomeRail("MES FAVORIS",favs,CYAN);
+        if(!tiles.isEmpty())live.setNextFocusDownId(tiles.get(0).getId());homeRailFocusCards.clear();homeRailFocusCards.addAll(tiles);
+        ArrayList<MediaEntry> history=getHomeHistoryEntries(8);addHomeRail("▶  REPRENDRE",history,ACCENT);
+        ArrayList<MediaEntry> watched=getHomeMostWatchedEntries(8);addHomeRail("✦  À DÉCOUVRIR",watched,FOCUS_GOLD);
+        ArrayList<MediaEntry> favs=getHomeFavoriteEntries(8);addHomeRail("♡  MES FAVORIS",favs,CYAN);
         addHomeWorldRegions(ACCENT);
+        TextView guide=text("▦  GUIDE TV  •  PROGRAMMES EN COURS",11,0xFFFFC66A,true);guide.setGravity(Gravity.CENTER_VERTICAL);guide.setPadding(dp(12),0,dp(12),0);guide.setBackground(bg(0xFF21190F,11));guide.setFocusable(true);guide.setClickable(true);LinearLayout.LayoutParams gp=new LinearLayout.LayoutParams(-1,dp(42));gp.topMargin=dp(9);list.addView(guide,gp);guide.setOnClickListener(v->navigateTo("GUIDE TV"));
     }
-
     private void renderHistory(){
         showLinearCatalog();try{renderHistoryContent();}catch(Exception historyError){
             try{if(list!=null){list.removeAllViews();TextView fallback=text("Impossible d’afficher l’historique pour le moment. Réessaie après le rechargement des chaînes.",13,MUTED,false);fallback.setPadding(dp(12),dp(24),dp(12),dp(20));list.addView(fallback);}}catch(Exception ignored){}
