@@ -2845,11 +2845,12 @@ private boolean matchesAny(String value,String... terms){
     private String webUrlFor(String target){if("MITV".equals(target))return "https://witv.channel/";if("WITV".equals(target))return "https://wiflix.mov/";if("FRSTV".equals(target))return "https://french-stream.net/";if("FSLIVE".equals(target))return "https://fstv.one/";if("EPI XTV".equals(target))return "https://www.xnxx.com/";if("DUDETV".equals(target))return "https://theporndude.com/";if("BRAFLIX".equals(target))return "https://braflix.uk/";return "https://oxax.tv/";}
     private boolean isAllowedWebNavigation(String targetUrl){
         try{
-            Uri target=Uri.parse(targetUrl),current=Uri.parse(activeWebUrl);
-            String scheme=target.getScheme(),host=target.getHost(),currentHost=current.getHost();
-            if(host==null||currentHost==null||!("http".equalsIgnoreCase(scheme)||"https".equalsIgnoreCase(scheme)))return false;
-            host=host.toLowerCase(Locale.ROOT);currentHost=currentHost.toLowerCase(Locale.ROOT);
-            return host.equals(currentHost)||host.endsWith("."+currentHost)||currentHost.endsWith("."+host);
+            Uri target=Uri.parse(targetUrl);
+            String scheme=target.getScheme(),host=target.getHost();
+            if(host==null||!("http".equalsIgnoreCase(scheme)||"https".equalsIgnoreCase(scheme)))return false;
+            // Ne pas confondre navigation externe légitime et publicité : les domaines connus
+            // sont filtrés par SmartAdBlock, tandis que les CDN/lecteurs multi-domaines restent accessibles.
+            return !isBlockedAdRequest(targetUrl);
         }catch(Exception ignored){return false;}
     }
     private void installWebAdAndVideoControls(WebView view){
@@ -2869,7 +2870,7 @@ private boolean matchesAny(String value,String... terms){
             "for(var j=0;j<marked.length;j++){var e=marked[j];if(visible(e)&&floating(e)&&partial(e))hide(e);}"+
             "}catch(ignore){}}"+
             "if(!d.getElementById('mtv-ad-guard-style')){var st=d.createElement('style');st.id='mtv-ad-guard-style';st.textContent='[data-mtv-ad-hidden=\"1\"]{display:none!important;visibility:hidden!important;pointer-events:none!important;}';(d.head||d.documentElement).appendChild(st);}"+
-            "if(!window.__mtvAdGuard){window.__mtvAdGuard=true;var queued=false;var mo=new MutationObserver(function(){if(queued)return;queued=true;requestAnimationFrame(function(){queued=false;scan();});});mo.observe(d.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','aria-hidden']});d.addEventListener('DOMContentLoaded',scan,{once:true});d.addEventListener('play',function(ev){var v=ev.target;if(v&&v.tagName==='VIDEO'){try{if(!d.fullscreenElement&&v.requestFullscreen){var p=v.requestFullscreen();if(p&&p.catch)p.catch(function(){});}}catch(ignore){}}},true);}"+
+            "if(!window.__mtvAdGuard){window.__mtvAdGuard=true;var queued=false,last=0;var mo=new MutationObserver(function(){if(queued)return;var now=Date.now();if(now-last<700)return;queued=true;setTimeout(function(){queued=false;last=Date.now();scan();},700);});mo.observe(d.documentElement,{childList:true,subtree:true});d.addEventListener('DOMContentLoaded',scan,{once:true});d.addEventListener('play',function(ev){var v=ev.target;if(v&&v.tagName==='VIDEO'){try{if(!d.fullscreenElement&&v.requestFullscreen){var p=v.requestFullscreen();if(p&&p.catch)p.catch(function(){});}}catch(ignore){}}},true);}"+
             "scan();return true;})()";
         try{view.evaluateJavascript(script,null);}catch(RuntimeException error){android.util.Log.w("MTv-WebView","Ad/video helper injection skipped",error);}
     }
