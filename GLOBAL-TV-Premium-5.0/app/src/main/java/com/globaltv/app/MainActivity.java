@@ -508,8 +508,11 @@ private String[] progressiveSearchTokens=new String[0];
         brandLogo.setImageResource(R.drawable.mtv_brand_logo);brandLogo.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);brandLogo.setAdjustViewBounds(true);brandLogo.setContentDescription("Logo MTv avec parabole et satellite");brand.addView(brandLogo,new LinearLayout.LayoutParams(-1,dp(78)));LinearLayout.LayoutParams brandParams=new LinearLayout.LayoutParams(-1,dp(86));brandParams.setMargins(dp(10),dp(10),dp(10),dp(9));sidebarShell.addView(brand,brandParams);
         sidebarScroll=new ScrollView(this);sidebarScroll.setFillViewport(true);sidebarScroll.setVerticalScrollBarEnabled(true);sidebarScroll.setScrollbarFadingEnabled(false);sidebarScroll.setSmoothScrollingEnabled(true);sidebarScroll.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);sidebarShell.addView(sidebarScroll,new LinearLayout.LayoutParams(-1,0,1f));
         sidebar=column();sidebar.setPadding(dp(18),dp(8),dp(12),dp(14));sidebar.setBackgroundColor(PANEL);sidebarScroll.addView(sidebar,new ScrollView.LayoutParams(-1,-2));
-        addNavSectionLabel("DÉCOUVRIR");
-        addNav("⌂   Accueil","ACCUEIL");addNav("▣   TV en direct","TV EN DIRECT");addNav("📻   Radio","RADIO");addNav("⚽   Sports","SPORTS");addNav("♫   Musique","MUSIQUE");addNav("▶   Films","FILMS");addNav("🎬   Cinéma","CINÉMA");addNav("▤   Séries","SÉRIES");addNav("🎭   Divertissement","DIVERTISSEMENT");addNav("▤   Actualités","INFOS");addNav("🎥   Documentaire","DOCUMENTAIRE");addNav("📰   Magazine","MAGAZINE");addNav("🧒   Jeunesse","JEUNESSE");addNav("💃   Novelas","NOVELAS");addNav("✦   Animés","ANIMÉS");addNav("🎓   Éducation","ÉDUCATION");addNav("🔬   Scientifique","SCIENCE & TECHNOLOGIE");addNav("✝   Religion","RELIGION");addNav("♡   Mes favoris","FAVORIS");addNav("◷   Historique","HISTORIQUE");addNav("▦   Guide TV","GUIDE TV");addNav("🌐   MiTv","MITV");addNav("🌐   AOXTv","MTV");addNav("🌐   WiTv","WITV");addNav("🌐   FrSTv","FRSTV");addNav("🌐   EpiXtv","EPI XTV");addNav("🌐   Braflix","BRAFLIX");
+        addNavSectionLabel("ACCUEIL");addNav("⌂   Accueil","ACCUEIL");addNav("▣   TV en direct","TV EN DIRECT");
+        addNavSectionLabel("SPORT & AUDIO");addNav("📻   Radio","RADIO");addNav("⚽   Sports","SPORTS");addNav("♫   Musique","MUSIQUE");
+        addNavSectionLabel("CINÉMA & CULTURE");addNav("▶   Films","FILMS");addNav("🎬   Cinéma","CINÉMA");addNav("▤   Séries","SÉRIES");addNav("🎭   Divertissement","DIVERTISSEMENT");addNav("▤   Actualités","INFOS");addNav("🎥   Documentaire","DOCUMENTAIRE");addNav("📰   Magazine","MAGAZINE");addNav("🧒   Jeunesse","JEUNESSE");addNav("💃   Novelas","NOVELAS");addNav("✦   Animés","ANIMÉS");addNav("🎓   Éducation","ÉDUCATION");addNav("🔬   Scientifique","SCIENCE & TECHNOLOGIE");addNav("✝   Religion","RELIGION");
+        addNavSectionLabel("MA BIBLIOTHÈQUE");addNav("♡   Mes favoris","FAVORIS");addNav("◷   Historique","HISTORIQUE");addNav("▦   Guide TV","GUIDE TV");
+        addNavSectionLabel("WEB & SERVICES");addNav("🌐   MiTv","MITV");addNav("🌐   AOXTv","MTV");addNav("🌐   WiTv","WITV");addNav("🌐   FrSTv","FRSTV");addNav("🌐   EpiXtv","EPI XTV");addNav("🌐   Braflix","BRAFLIX");
         View spacer=new View(this);sidebar.addView(spacer,new LinearLayout.LayoutParams(1,dp(12)));
         sourceLabel=text("SOURCE : M3U",10,CYAN,true);sourceLabel.setVisibility(View.GONE);sidebar.addView(sourceLabel,new LinearLayout.LayoutParams(-1,dp(28)));
         addNavSectionLabel("CONFIGURATION");
@@ -570,7 +573,7 @@ private String[] progressiveSearchTokens=new String[0];
         catalogRecycler.setVerticalScrollBarEnabled(true);
         catalogRecycler.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
         catalogRecycler.setVisibility(View.GONE);
-        catalogAdapter=new CatalogRecyclerAdapter(this,0xFF287BFF,
+        catalogAdapter=new CatalogRecyclerAdapter(this,ACCENT,
             entry->openContent(entry),
             entry->{boolean added;if(favorites.contains(entry.url)){favorites.remove(entry.url);added=false;}else{favorites.add(entry.url);added=true;}prefs.edit().putStringSet(profileFavoritesKey(),new HashSet<>(favorites)).apply();return added;},
             entry->showAssignFavoriteGroup(entry),
@@ -637,7 +640,7 @@ private String[] progressiveSearchTokens=new String[0];
             if(firstVisible!=null)firstVisible.requestFocus();
         }
     }
-    private void addNavSectionLabel(String title){TextView label=text(title,10,CYAN,true);label.setLetterSpacing(0.14f);label.setPadding(dp(13),dp(11),dp(8),dp(3));label.setFocusable(false);sidebar.addView(label,new LinearLayout.LayoutParams(-1,dp(34)));}
+    private void addNavSectionLabel(String title){TextView label=text(title,9,0xFFD0B58E,true);label.setLetterSpacing(.16f);label.setPadding(dp(14),dp(13),dp(8),dp(4));label.setFocusable(false);sidebar.addView(label,new LinearLayout.LayoutParams(-1,dp(35)));}
     private void addNav(String label,String target){
         TextView v=text(label,13,0xFFE5DED3,true);v.setPadding(dp(14),0,dp(8),0);v.setGravity(Gravity.CENTER_VERTICAL);v.setId(View.generateViewId());v.setFocusable(true);v.setClickable(true);v.setBackground(bg(Color.TRANSPARENT,12));navViews.put(target,v);
         v.setOnFocusChangeListener((view,hasFocus)->refreshNavStyle(target,hasFocus));
