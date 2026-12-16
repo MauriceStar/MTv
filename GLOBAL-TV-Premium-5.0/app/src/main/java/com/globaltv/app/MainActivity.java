@@ -1453,6 +1453,31 @@ private void loadAllPlaylists(boolean force){
         while(recentlyPlayable.size()>250)recentlyPlayable.remove(recentlyPlayable.iterator().next());
         prefs.edit().putStringSet("recently_playable",new HashSet<>(recentlyPlayable)).apply();
     }
+    private void maybeRefreshPlaylistAfterUnavailableStream(Throwable error){
+        if(error==null||prefs==null||!"M3U".equals(sourceMode))return;
+        boolean unavailable=false;
+        Throwable cause=error;
+        int depth=0;
+        while(cause!=null&&depth++<12){
+            if(cause instanceof androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException){
+                int response=((androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)cause).responseCode;
+                unavailable=response==401||response==403||response==404||response==410;
+                break;
+            }
+            cause=cause.getCause();
+        }
+        if(!unavailable)return;
+        long now=System.currentTimeMillis();
+        long last=prefs.getLong("catalog_failure_refresh_last",0L);
+        // Une seule actualisation automatique toutes les 15 minutes au maximum.
+        if(last>0L&&now>=last&&now-last<15L*60L*1000L)return;
+        prefs.edit().putLong("catalog_failure_refresh_last",now).apply();
+        mainHandler.postDelayed(()->{
+            if(destroyed||isFinishing()||m3uCatalogLoading||!"M3U".equals(sourceMode))return;
+            if(status!=null)status.setText("Flux indisponible • actualisation des sources M3U…");
+            loadAllPlaylists(true);
+        },1200L);
+    }
     private void recordFailedStream(String url){
         if(url==null||url.isEmpty()||prefs==null)return;
         if(recentlyPlayable.remove(url))prefs.edit().putStringSet("recently_playable",new HashSet<>(recentlyPlayable)).apply();
@@ -2489,6 +2514,9 @@ private boolean matchesAny(String value,String... terms){
                     Throwable diagnosticCause=e.getCause();int diagnosticDepth=0;
                     while(diagnosticCause!=null&&diagnosticDepth<3){
                         diagnosticContext.append(" cause").append(diagnosticDepth+1).append('=').append(diagnosticCause.getClass().getSimpleName());
+                        if(diagnosticCause instanceof androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException){
+                            diagnosticContext.append(" http=").append(((androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)diagnosticCause).responseCode);
+                        }
                         diagnosticCause=diagnosticCause.getCause();diagnosticDepth++;
                     }
                     try{
@@ -2556,6 +2584,7 @@ private boolean matchesAny(String value,String... terms){
                         }
                         if(prefs!=null&&failedUrl!=null){String failedKey=key(failedUrl);prefs.edit().remove("position_"+failedKey).remove("duration_"+failedKey).apply();}
                         recordFailedStream(failedUrl);
+                        maybeRefreshPlaylistAfterUnavailableStream(e);
                         if(consecutiveAutoSkipFailures>=3){
                             try{activePlayer.stop();}catch(RuntimeException stopError){android.util.Log.w("MTv-Player","Unable to stop after bounded auto-skip",stopError);}
                             if(status!=null)status.setText("Plusieurs flux indisponibles • sélectionne une autre chaîne manuellement.");
