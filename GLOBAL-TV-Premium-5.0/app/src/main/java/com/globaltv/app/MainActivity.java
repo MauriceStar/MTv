@@ -86,7 +86,7 @@ private String[] progressiveSearchTokens=new String[0];
     private final ArrayList<View> homeRailFocusCards = new ArrayList<>();
     private volatile boolean homeWeatherFetchInFlight=false;
     private volatile long homeWeatherLastFetchAt=0L;
-    private volatile String homeWeatherCachedText="Météo en chargement…";
+    private volatile String homeWeatherCachedText="🌤️  --°";
     private String lastRenderedCatalogKey="";
     private List<MediaEntry> lastRenderedSourceSnapshot=null;
     private int lastRenderedPlayableHash=0;
@@ -1811,16 +1811,12 @@ private boolean matchesAny(String value,String... terms){
         });
     }
     private void addHomeDateWeather(){
-        LinearLayout strip=row();strip.setGravity(Gravity.CENTER_VERTICAL);strip.setPadding(dp(13),dp(5),dp(13),dp(5));strip.setBackground(bg(PANEL,11));
-        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,dp(48));params.bottomMargin=dp(9);list.addView(strip,params);
-        TextView date=text("",11,Color.WHITE,true);strip.addView(date,new LinearLayout.LayoutParams(0,-1,1f));
-        TextView weather=text(homeWeatherCachedText,14,0xFFFFC66A,true);weather.setGravity(Gravity.CENTER_VERTICAL|Gravity.RIGHT);weather.setMaxLines(1);weather.setSingleLine(true);strip.addView(weather,new LinearLayout.LayoutParams(-2,-1));
-        Runnable clock=()->{if(!date.isAttachedToWindow())return;date.setText(new SimpleDateFormat("EEEE d MMMM • HH:mm",Locale.FRENCH).format(new Date()));mainHandler.postDelayed(()->{if(date.isAttachedToWindow())clockTick(date);},60000L);};
-        clockTick(date);
-        strip.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
-            public void onViewAttachedToWindow(View view){clockTick(date);refreshHomeWeather(weather);}
-            public void onViewDetachedFromWindow(View view){ }
-        });
+        LinearLayout strip=row();strip.setGravity(Gravity.CENTER_VERTICAL);strip.setPadding(dp(15),dp(5),dp(15),dp(5));
+        GradientDrawable stripBg=bg(0xFF1D1710,12);stripBg.setStroke(dp(1),0xFF755126);strip.setBackground(stripBg);
+        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,dp(50));params.bottomMargin=dp(11);list.addView(strip,params);
+        TextView date=text(new SimpleDateFormat("EEEE d MMMM  •  HH:mm",Locale.getDefault()).format(new Date()),12,0xFFF4EBDD,true);strip.addView(date,new LinearLayout.LayoutParams(0,-1,1f));
+        TextView weather=text(homeWeatherCachedText,13,0xFFFFD18A,true);weather.setGravity(Gravity.CENTER_VERTICAL|Gravity.RIGHT);weather.setMaxLines(1);weather.setSingleLine(true);strip.addView(weather,new LinearLayout.LayoutParams(-2,-1));
+        strip.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){public void onViewAttachedToWindow(View view){clockTick(date);refreshHomeWeather(weather);}public void onViewDetachedFromWindow(View view){}});
         refreshHomeWeather(weather);
     }
     private void clockTick(TextView date){
