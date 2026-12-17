@@ -332,6 +332,8 @@ private String[] progressiveSearchTokens=new String[0];
         String seriesTitle="";
         private String sourceName,sourceGroup,sourceTvgId,sourceLanguage;
         String normalizedName="",normalizedGroup="",normalizedTvgId="",normalizedLanguage="";
+        private boolean frenchLanguageCacheValid=false,cachedFrenchLanguage=false;
+        private String frenchCacheName,frenchCacheGroup,frenchCacheTvgId,frenchCacheLanguage;
         void refreshNormalizedFields(){
             if(sourceName!=name){sourceName=name;normalizedName=name==null?"":name.toLowerCase(Locale.ROOT);}
             if(sourceGroup!=group){sourceGroup=group;normalizedGroup=group==null?"":group.toLowerCase(Locale.ROOT);}
@@ -1566,79 +1568,7 @@ private void loadAllPlaylists(boolean force){
         if(filter==null||filter.equals("Tout"))return true;
         String value=normalizedSectionText(group,name);
         String f=filter.toLowerCase(Locale.ROOT);
-        String[][] aliases={
-            {"afrique","africa","african","west africa","east africa","north africa","south africa","central africa","togo","benin","bénin","côte d’ivoire","cote d’ivoire","ivory coast","ghana","nigeria","senegal","sénégal","cameroon","cameroun","congo","rdc","dr congo","morocco","maroc","algeria","algérie","tunisia","tunisie","egypt","égypte","kenya","ouganda","uganda","tanzanie","tanzania","éthiopie","ethiopia","rwanda","zambie","zambia"},
-            {"europe","european","france","french","français","royaume-uni","united kingdom","britain","england","uk","allemagne","germany","deutschland","espagne","spain","italie","italy","portugal","belgique","belgium","pays-bas","netherlands","suisse","switzerland","autriche","austria","suède","sweden","norvège","norway","danemark","denmark","grèce","greece","pologne","poland","russie","russia"},
-            {"asie","asia","asian","middle east","moyen-orient","inde","india","chine","china","japon","japan","corée du sud","south korea","korea","turquie","turkey","arabie saoudite","saudi arabia","émirats arabes unis","uae","pakistan","bangladesh","indonésie","indonesia","philippines","thaïlande","thailand","vietnam","malaisie","malaysia","singapour","singapore"},
-            {"amérique du nord","north america","north-america","nord-améric","usa","united states","canada","mexique","mexico"},
-            {"amérique du sud","south america","latin america","latino","sud-améric","brésil","brazil","argentine","argentina","chili","chile","colombie","colombia","pérou","peru","uruguay","équateur","ecuador"},
-            {"océanie","oceania","australia","new zealand","pacific","australie","nouvelle-zélande","fidji","fiji","papouasie-nouvelle-guinée","papua new guinea"},
-            {"france","french","français","française"},
-            {"togo","togolese"},
-            {"bénin","benin","beninese"},
-            {"côte d’ivoire","cote d'ivoire","ivory coast","ivoir"},
-            {"ghana","ghanaian"},
-            {"nigeria","nigerian"},
-            {"sénégal","senegal","senegalese"},
-            {"cameroun","cameroon","cameroonian"},
-            {"congo","republic of the congo"},
-            {"rdc","dr congo","drc","democratic republic of the congo"},
-            {"afrique du sud","south africa","south african"},
-            {"maroc","morocco","moroccan"},
-            {"algérie","algeria","algerian"},
-            {"tunisie","tunisia","tunisian"},
-            {"égypte","egypt","egyptian"},
-            {"royaume-uni","united kingdom","britain","british","england","uk"},
-            {"allemagne","germany","deutschland","german"},
-            {"espagne","spain","españa","spanish"},
-            {"italie","italy","italian"},
-            {"portugal","portuguese"},
-            {"belgique","belgium","belgian"},
-            {"pays-bas","netherlands","dutch","holland"},
-            {"suisse","switzerland","swiss"},
-            {"usa","united states","u.s.","america","american"},
-            {"canada","canadian"},
-            {"mexique","mexico","mexican"},
-            {"brésil","brazil","brazilian"},
-            {"argentine","argentina"},
-            {"chili","chile","chilean"},
-            {"inde","india","indian"},
-            {"chine","china","chinese"},
-            {"japon","japan","japanese"},
-            {"corée du sud","south korea","korea","korean"},
-            {"turquie","turkey","turkish"},
-            {"arabie saoudite","saudi arabia","saudi"},
-            {"émirats arabes unis","united arab emirates","uae","emirates"},
-            {"australie","australia","australian"},
-            {"nouvelle-zélande","new zealand"},
-            {"kenya","kenyan"},
-            {"ouganda","uganda","ugandan"},
-            {"tanzanie","tanzania","tanzanian"},
-            {"éthiopie","ethiopia","ethiopian"},
-            {"rwanda","rwandan"},
-            {"zambie","zambia","zambian"},
-            {"autriche","austria","austrian"},
-            {"suède","sweden","swedish"},
-            {"norvège","norway","norwegian"},
-            {"danemark","denmark","danish"},
-            {"grèce","greece","greek"},
-            {"pologne","poland","polish"},
-            {"russie","russia","russian"},
-            {"pakistan","pakistani"},
-            {"bangladesh","bangladeshi"},
-            {"indonésie","indonesia","indonesian"},
-            {"philippines","philippine"},
-            {"thaïlande","thailand","thai"},
-            {"vietnam","vietnamese"},
-            {"malaisie","malaysia","malaysian"},
-            {"singapour","singapore"},
-            {"colombie","colombia","colombian"},
-            {"pérou","peru","peruvian"},
-            {"uruguay","uruguayan"},
-            {"équateur","ecuador","ecuadorian"},
-            {"fidji","fiji","fijian"},
-            {"papouasie-nouvelle-guinée","papua new guinea"}
-        };
+        String[][] aliases=CATEGORY_FILTER_ALIASES;
         for(String[] groupAliases:aliases)if(groupAliases[0].equalsIgnoreCase(filter)){
             for(String alias:groupAliases)if(containsCategoryPhrase(value,alias))return true;
             return false;
@@ -1648,6 +1578,16 @@ private void loadAllPlaylists(boolean force){
          private boolean isFrenchLanguageEntry(MediaEntry entry){
          if(entry==null)return false;
          entry.refreshNormalizedFields();
+         if(entry.frenchLanguageCacheValid&&entry.frenchCacheName==entry.name
+             &&entry.frenchCacheGroup==entry.group&&entry.frenchCacheTvgId==entry.tvgId
+             &&entry.frenchCacheLanguage==entry.tvgLanguage)return entry.cachedFrenchLanguage;
+         boolean result=computeFrenchLanguageEntry(entry);
+         entry.frenchCacheName=entry.name;entry.frenchCacheGroup=entry.group;
+         entry.frenchCacheTvgId=entry.tvgId;entry.frenchCacheLanguage=entry.tvgLanguage;
+         entry.cachedFrenchLanguage=result;entry.frenchLanguageCacheValid=true;
+         return result;
+     }
+     private boolean computeFrenchLanguageEntry(MediaEntry entry){
          String language=entry.normalizedLanguage;
          if(!language.isEmpty()){
              if(language.equals("fr")||language.equals("fra")||language.equals("fre")||matchesAnyLower(language,"french","français","francais","francophone"))return true;
