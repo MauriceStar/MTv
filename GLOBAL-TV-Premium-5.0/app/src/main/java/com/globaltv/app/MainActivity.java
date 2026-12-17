@@ -1824,7 +1824,7 @@ private boolean matchesAny(String value,String... terms){
             paint.setStrokeWidth(dp(3));canvas.drawLine(w*.50f,h*.57f,w*.76f,h*.34f,paint);
             paint.setStyle(Paint.Style.FILL);paint.setColor(CYAN);canvas.drawCircle(w*.78f,h*.32f,dp(4),paint);
             for(int i=0;i<4;i++){
-                float barW=dp(5),gap=dp(3),barH=dp(7+i*4),x=w*.78f+dp(8)+i*(barW+gap),bottom=h*.34f;
+                float barW=dp(5),gap=dp(3),barH=dp(7+i*4),x=w*.65f+i*(barW+gap),bottom=h*.31f;
                 paint.setColor(connected&&signal>=0&&i<Math.max(1,Math.min(4,(signal+24)/25))?signalColor:connected&&signal<0?ACCENT:0xFF55504A);
                 canvas.drawRoundRect(x,bottom-barH,x+barW,bottom,dp(2),dp(2),paint);
             }
@@ -3349,8 +3349,8 @@ private boolean matchesAny(String value,String... terms){
     }
     private String appearanceLayout(){return prefs==null?"grid":prefs.getString("appearance_layout","grid");}
     private int appearanceGridColumns(){int desired;switch(appearanceLayout()){case "command":case "horizon":desired=4;break;case "compact":case "panorama":desired=5;break;case "cinema":case "split":case "focus":desired=2;break;case "gallery":case "cards":desired=3;break;default:desired=3;}float widthDp=getResources().getDisplayMetrics().widthPixels/getResources().getDisplayMetrics().density;int safeMaximum=widthDp<600f?2:(widthDp<900f?3:5);return Math.max(2,Math.min(desired,safeMaximum));}
-        private int appearanceHeroHeight(int normal){switch(appearanceLayout()){case "command":return 118;case "compact":return 106;case "cinema":return 188;case "horizon":return 126;case "split":return 148;case "gallery":return 160;case "focus":return 210;case "panorama":return 100;case "cards":return 142;default:return normal;}}
-    private int appearanceTileHeight(int normal){switch(appearanceLayout()){case "command":return 76;case "compact":return 68;case "cinema":return 124;case "horizon":return 82;case "split":return 100;case "gallery":return 112;case "focus":return 136;case "panorama":return 66;case "cards":return 92;default:return normal;}}
+        private int appearanceHeroHeight(int normal){switch(appearanceLayout()){case "command":return 148;case "compact":return 144;case "cinema":return 188;case "horizon":return 150;case "split":return 166;case "gallery":return 174;case "focus":return 210;case "panorama":return 140;case "cards":return 154;default:return normal;}}
+    private int appearanceTileHeight(int normal){switch(appearanceLayout()){case "command":return 84;case "compact":return 82;case "cinema":return 124;case "horizon":return 86;case "split":return 100;case "gallery":return 112;case "focus":return 136;case "panorama":return 78;case "cards":return 92;default:return normal;}}
     private int appearanceSectionHeight(int normal){switch(appearanceLayout()){case "compact":case "panorama":return Math.max(58,normal-14);case "cinema":case "focus":return normal+16;case "gallery":return normal+8;default:return normal;}}
     private void showAppearanceDialog(){
         String[] actions={"Couleurs et ambiance","Disposition de l’accueil","Réinitialiser l’apparence"};
