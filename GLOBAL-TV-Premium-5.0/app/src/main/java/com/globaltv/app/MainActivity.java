@@ -2129,6 +2129,8 @@ private boolean matchesAny(String value,String... terms){
     }
     private void renderList(){
         if(catalogContainer==null||catalogAdapter==null)return;
+        // Les rubriques Web ne doivent jamais déclencher un scan du catalogue IPTV.
+        if(isWebSection(section)){catalogRequestId++;return;}
         if(section.equals("HISTORIQUE")){catalogRequestId++;showLinearCatalog();renderHistory();return;}
         if(section.equals("GUIDE TV")){catalogRequestId++;showLinearCatalog();renderEpgGuide();return;}
         String query=search==null?"":search.getText().toString().trim().toLowerCase(Locale.ROOT);
