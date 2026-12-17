@@ -2635,7 +2635,9 @@ private boolean matchesAny(String value,String... terms){
                             for(int i=0;i<queue.size();i++)if(failedUrl.equals(queue.get(i).url)){failedIndex=i;break;}
                         }
                         int retryAttempt=transientRetryAttempts.containsKey(failedUrl)?transientRetryAttempts.get(failedUrl):0;
-                        if(isTransientPlaybackError(e.errorCode)&&retryAttempt<2&&failedIndex>=0){
+                        // BehindLiveWindow est récupérable : revenir au point live par défaut au lieu de zapper la chaîne.
+                        final boolean behindLiveWindow=e.errorCode==1002;
+                        if((behindLiveWindow||isTransientPlaybackError(e.errorCode))&&retryAttempt<(behindLiveWindow?1:2)&&failedIndex>=0){
                             retryAttempt++;
                             transientRetryAttempts.put(failedUrl,retryAttempt);
                             final int expectedIndex=failedIndex;
@@ -2651,7 +2653,7 @@ private boolean matchesAny(String value,String... terms){
                                 if(!expectedUrl.equals(currentUrl))return;
                                 // Repositionner explicitement le média évite de rester bloqué
                                 // si Media3 a perdu son index pendant l'erreur réseau.
-                                try{activePlayer.seekTo(expectedIndex,0L);activePlayer.prepare();activePlayer.play();}
+                                try{if(behindLiveWindow)activePlayer.seekToDefaultPosition(expectedIndex);else activePlayer.seekTo(expectedIndex,0L);activePlayer.prepare();activePlayer.play();}
                                 catch(RuntimeException retryError){android.util.Log.w("MTv-Player","Playback retry failed safely",retryError);}
                             };
                             mainHandler.postDelayed(pendingPlaybackRetry,retryDelay);
