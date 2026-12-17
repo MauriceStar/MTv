@@ -1824,8 +1824,17 @@ private boolean matchesAny(String value,String... terms){
             super.onDraw(canvas);
             float w=getWidth(),h=getHeight();if(w<=0||h<=0)return;
             int signalColor=connected?(signal>=0?networkQualityColor(signal,ACCENT):ACCENT):0xFFFF5A55;
-            // Compact signal head: five illuminated bars, like a receiver locked on the satellite.
-            float baseX=w*.79f,baseY=h*.43f,barW=dp(5),gap=dp(3);
+            // Dessin autonome d'une parabole : aucun logo ni lettrage de marque dans ce bloc.
+            paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(5));paint.setStrokeCap(Paint.Cap.ROUND);paint.setColor(0xFFD6C5A6);
+            Path dish=new Path();dish.moveTo(w*.18f,h*.29f);dish.cubicTo(w*.12f,h*.48f,w*.28f,h*.64f,w*.49f,h*.59f);canvas.drawPath(dish,paint);
+            paint.setStyle(Paint.Style.FILL);paint.setColor(0xFF9B8768);
+            canvas.drawCircle(w*.18f,h*.29f,dp(3),paint);canvas.drawCircle(w*.49f,h*.59f,dp(3),paint);
+            paint.setStrokeWidth(dp(2));paint.setColor(0xFFB7A17E);canvas.drawLine(w*.33f,h*.47f,w*.65f,h*.30f,paint);
+            canvas.drawLine(w*.65f,h*.30f,w*.70f,h*.34f,paint);
+            canvas.drawCircle(w*.71f,h*.34f,dp(4),paint);
+            paint.setStyle(Paint.Style.FILL);
+            // Cinq barres au niveau de la tête de réception.
+            float baseX=w*.76f,baseY=h*.43f,barW=dp(5),gap=dp(3);
             int activeBars=signal<0?(connected?3:0):Math.max(0,Math.min(5,(signal+19)/20));
             paint.setStyle(Paint.Style.FILL);
             for(int i=0;i<5;i++){
@@ -1915,7 +1924,7 @@ private boolean matchesAny(String value,String... terms){
         TextView hint=text("DIRECT  •  CINÉMA  •  DÉCOUVERTES",10,MUTED,true);hint.setLetterSpacing(.06f);copy.addView(hint);
         TextView live=text("▶   REGARDER",11,BG,true);live.setGravity(Gravity.CENTER);live.setBackground(bg(ACCENT,12));live.setFocusable(true);live.setClickable(true);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(146),dp(40));lp.topMargin=dp(12);copy.addView(live,lp);live.setOnClickListener(v->navigateTo("TV EN DIRECT"));live.setOnFocusChangeListener((v,f)->stylePlayerButton((TextView)v,f));
         FrameLayout artFrame=new FrameLayout(this);GradientDrawable artBg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{CARD,PANEL,BG});artBg.setCornerRadius(dp(18));artBg.setStroke(dp(1),ACCENT);artFrame.setBackground(artBg);LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(dp(154),-1);ap.leftMargin=dp(14);hero.addView(artFrame,ap);
-        artFrame.setContentDescription("Logo MTv avec parabole et indicateur réel de connexion");ImageView dishLogo=new ImageView(this);dishLogo.setImageResource(R.drawable.mtv_brand_logo);dishLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);dishLogo.setPadding(dp(4),dp(3),dp(4),dp(23));artFrame.addView(dishLogo,new FrameLayout.LayoutParams(-1,-1));SatelliteSignalArt art=new SatelliteSignalArt();artFrame.addView(art,new FrameLayout.LayoutParams(-1,-1));
+        artFrame.setContentDescription("Illustration simple de parabole avec indicateur de réception réseau");SatelliteSignalArt art=new SatelliteSignalArt();artFrame.addView(art,new FrameLayout.LayoutParams(-1,-1));
         if(search!=null)search.setNextFocusDownId(live.getId());
         TextView q=text("✦   EXPLORER",11,CYAN,true);q.setLetterSpacing(.12f);q.setPadding(dp(2),dp(3),0,dp(7));list.addView(q,new LinearLayout.LayoutParams(-1,dp(31)));
         LinearLayout grid=column();list.addView(grid,new LinearLayout.LayoutParams(-1,-2));String[][] quick=homeQuickCategories();int cols=appearanceGridColumns(),h=appearanceTileHeight(88),index=0;LinearLayout line=null;View previous=null;ArrayList<View> tiles=new ArrayList<>();
