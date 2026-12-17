@@ -80,6 +80,8 @@ private String[] progressiveSearchTokens=new String[0];
     // Index léger des champs statiques : évite de normaliser les mêmes noms à chaque recherche.
     private final Map<String,String> normalizedSearchIndex=new ConcurrentHashMap<>();
     private final Map<String,String> normalizedSectionTextCache=new ConcurrentHashMap<>();
+    // Cache borné des mots-clés fixes de classement : évite de normaliser les mêmes alias à chaque chaîne.
+    private final Map<String,String> normalizedCategoryTermCache=new ConcurrentHashMap<>();
     // Les vignettes de la page d’accueil sont calculées une seule fois par catalogue.
     private ArrayList<MediaEntry> homeFeaturedCache=null;
 
@@ -1500,90 +1502,17 @@ private void loadAllPlaylists(boolean force){
         }
         return normalized;
     }
-    private boolean filterMatches(String filter,String group,String name){
+        private boolean filterMatches(String filter,String group,String name){
         if(filter==null||filter.equals("Tout"))return true;
-        String value=normalizedSectionText(group,name);
-        String f=filter.toLowerCase(Locale.ROOT);
-        String[][] aliases={
-            {"afrique","africa","african","west africa","east africa","north africa","south africa","central africa","togo","benin","bénin","côte d’ivoire","cote d’ivoire","ivory coast","ghana","nigeria","senegal","sénégal","cameroon","cameroun","congo","rdc","dr congo","morocco","maroc","algeria","algérie","tunisia","tunisie","egypt","égypte","kenya","ouganda","uganda","tanzanie","tanzania","éthiopie","ethiopia","rwanda","zambie","zambia"},
-            {"europe","european","france","french","français","royaume-uni","united kingdom","britain","england","uk","allemagne","germany","deutschland","espagne","spain","italie","italy","portugal","belgique","belgium","pays-bas","netherlands","suisse","switzerland","autriche","austria","suède","sweden","norvège","norway","danemark","denmark","grèce","greece","pologne","poland","russie","russia"},
-            {"asie","asia","asian","middle east","moyen-orient","inde","india","chine","china","japon","japan","corée du sud","south korea","korea","turquie","turkey","arabie saoudite","saudi arabia","émirats arabes unis","uae","pakistan","bangladesh","indonésie","indonesia","philippines","thaïlande","thailand","vietnam","malaisie","malaysia","singapour","singapore"},
-            {"amérique du nord","north america","north-america","nord-améric","usa","united states","canada","mexique","mexico"},
-            {"amérique du sud","south america","latin america","latino","sud-améric","brésil","brazil","argentine","argentina","chili","chile","colombie","colombia","pérou","peru","uruguay","équateur","ecuador"},
-            {"océanie","oceania","australia","new zealand","pacific","australie","nouvelle-zélande","fidji","fiji","papouasie-nouvelle-guinée","papua new guinea"},
-            {"france","french","français","française"},
-            {"togo","togolese"},
-            {"bénin","benin","beninese"},
-            {"côte d’ivoire","cote d'ivoire","ivory coast","ivoir"},
-            {"ghana","ghanaian"},
-            {"nigeria","nigerian"},
-            {"sénégal","senegal","senegalese"},
-            {"cameroun","cameroon","cameroonian"},
-            {"congo","republic of the congo"},
-            {"rdc","dr congo","drc","democratic republic of the congo"},
-            {"afrique du sud","south africa","south african"},
-            {"maroc","morocco","moroccan"},
-            {"algérie","algeria","algerian"},
-            {"tunisie","tunisia","tunisian"},
-            {"égypte","egypt","egyptian"},
-            {"royaume-uni","united kingdom","britain","british","england","uk"},
-            {"allemagne","germany","deutschland","german"},
-            {"espagne","spain","españa","spanish"},
-            {"italie","italy","italian"},
-            {"portugal","portuguese"},
-            {"belgique","belgium","belgian"},
-            {"pays-bas","netherlands","dutch","holland"},
-            {"suisse","switzerland","swiss"},
-            {"usa","united states","u.s.","america","american"},
-            {"canada","canadian"},
-            {"mexique","mexico","mexican"},
-            {"brésil","brazil","brazilian"},
-            {"argentine","argentina"},
-            {"chili","chile","chilean"},
-            {"inde","india","indian"},
-            {"chine","china","chinese"},
-            {"japon","japan","japanese"},
-            {"corée du sud","south korea","korea","korean"},
-            {"turquie","turkey","turkish"},
-            {"arabie saoudite","saudi arabia","saudi"},
-            {"émirats arabes unis","united arab emirates","uae","emirates"},
-            {"australie","australia","australian"},
-            {"nouvelle-zélande","new zealand"},
-            {"kenya","kenyan"},
-            {"ouganda","uganda","ugandan"},
-            {"tanzanie","tanzania","tanzanian"},
-            {"éthiopie","ethiopia","ethiopian"},
-            {"rwanda","rwandan"},
-            {"zambie","zambia","zambian"},
-            {"autriche","austria","austrian"},
-            {"suède","sweden","swedish"},
-            {"norvège","norway","norwegian"},
-            {"danemark","denmark","danish"},
-            {"grèce","greece","greek"},
-            {"pologne","poland","polish"},
-            {"russie","russia","russian"},
-            {"pakistan","pakistani"},
-            {"bangladesh","bangladeshi"},
-            {"indonésie","indonesia","indonesian"},
-            {"philippines","philippine"},
-            {"thaïlande","thailand","thai"},
-            {"vietnam","vietnamese"},
-            {"malaisie","malaysia","malaysian"},
-            {"singapour","singapore"},
-            {"colombie","colombia","colombian"},
-            {"pérou","peru","peruvian"},
-            {"uruguay","uruguayan"},
-            {"équateur","ecuador","ecuadorian"},
-            {"fidji","fiji","fijian"},
-            {"papouasie-nouvelle-guinée","papua new guinea"}
-        };
-        for(String[] groupAliases:aliases)if(groupAliases[0].equalsIgnoreCase(filter)){
-            for(String alias:groupAliases)if(containsCategoryPhrase(value,alias))return true;
+        String value=" "+epgLookupKey(normalizedSectionText(group,name))+" ";
+        for(String[] groupAliases:CATEGORY_FILTER_ALIASES)if(groupAliases[0].equalsIgnoreCase(filter)){
+            for(String alias:groupAliases){String needle=normalizedCategoryTerm(alias);if(!needle.isEmpty()&&value.contains(" "+needle+" "))return true;}
             return false;
         }
-        return containsCategoryPhrase(value,f);
+        String needle=normalizedCategoryTerm(filter);
+        return !needle.isEmpty()&&value.contains(" "+needle+" ");
     }
-         private boolean isFrenchLanguageEntry(MediaEntry entry){
+private boolean isFrenchLanguageEntry(MediaEntry entry){
          if(entry==null)return false;
          entry.refreshNormalizedFields();
          String language=entry.normalizedLanguage;
@@ -1597,22 +1526,32 @@ private void loadAllPlaylists(boolean force){
          if(matchesAnyLower(name,"english","anglais","español","espanol","spanish","arabic","arabe","português","portugues","portuguese","deutsch","german","italiano","italian","turkish","russian","hindi"))return false;
          return matchesAnyLower(metadata,"tv5 monde","tv5monde","france 24","france 2","france 3","france 4","france 5","franceinfo","france info","tf1","m6","arte france","cnews","bfm tv","bfmtv","lci","w9","tfx","canal+","canal plus","rtbf","rtp","radio canada","radio-canada","tva","tele quebec","télé québec","ortb","rti","tvt togo","tv togolaise","nci côte","nci cote");
      }
-     private boolean containsCategoryPhrase(String value,String term){
+         private String normalizedCategoryTerm(String term){
+        if(term==null||term.isEmpty())return "";
+        String cached=normalizedCategoryTermCache.get(term);
+        if(cached!=null)return cached;
+        String normalized=epgLookupKey(term);
+        if(normalizedCategoryTermCache.size()<512)normalizedCategoryTermCache.putIfAbsent(term,normalized);
+        return normalized;
+    }
+    private boolean containsCategoryPhrase(String value,String term){
+        if(value==null||term==null)return false;
+        String needle=normalizedCategoryTerm(term);
+        return !needle.isEmpty()&&(" "+epgLookupKey(value)+" ").contains(" "+needle+" ");
+    }
+    private boolean matchesAnyLower(String value,String... terms){
+        if(value==null||value.isEmpty())return false;
         String haystack=" "+epgLookupKey(value)+" ";
-        String needle=epgLookupKey(term);
-        return !needle.isEmpty()&&haystack.contains(" "+needle+" ");
-    }
-     private boolean matchesAnyLower(String value,String... terms){
-        if(value==null)return false;
-        for(String term:terms)if(containsCategoryPhrase(value,term))return true;
-        return false;
-     }
-private boolean matchesAny(String value,String... terms){
-        if(value==null)return false;
-        for(String term:terms)if(containsCategoryPhrase(value,term))return true;
+        for(String term:terms){String needle=normalizedCategoryTerm(term);if(!needle.isEmpty()&&haystack.contains(" "+needle+" "))return true;}
         return false;
     }
-    private void stylePlayerButton(TextView button,boolean focused){
+    private boolean matchesAny(String value,String... terms){
+        if(value==null||value.isEmpty())return false;
+        String haystack=" "+epgLookupKey(value)+" ";
+        for(String term:terms){String needle=normalizedCategoryTerm(term);if(!needle.isEmpty()&&haystack.contains(" "+needle+" "))return true;}
+        return false;
+    }
+private void stylePlayerButton(TextView button,boolean focused){
         if(focused){GradientDrawable d=bg(FOCUS_GOLD,10);d.setStroke(dp(2),FOCUS_RED);button.setBackground(d);button.setTextColor(0xFF21180D);button.animate().scaleX(1.08f).scaleY(1.08f).setDuration(110).start();}
         else{button.setBackground(bg(CARD,10));button.setTextColor(Color.WHITE);button.animate().scaleX(1f).scaleY(1f).setDuration(110).start();}
     }
