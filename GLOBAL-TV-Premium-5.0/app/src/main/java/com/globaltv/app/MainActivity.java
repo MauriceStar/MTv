@@ -1807,70 +1807,56 @@ private boolean matchesAny(String value,String... terms){
         if(panel.isAttachedToWindow())refresh.run();
     }
 
-    private final class SatelliteSignalArt extends View {
-        private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
-        private boolean connected=false,blink=false;
-        private int signal=-1;
-        private float rateMbps=0f;
-        private boolean rateSupported=true,receiving=false;
-        private long previousRx=-1L,previousAt=0L;
-        private final Runnable refresh=new Runnable(){
-            @Override public void run(){
-                if(!isAttachedToWindow())return;
-                connected=isNetworkConnected();
-                signal=getWifiSignalPercent();
-                long now=SystemClock.elapsedRealtime();
-                long rx=android.net.TrafficStats.getUidRxBytes(android.os.Process.myUid());
-                rateSupported=rx!=android.net.TrafficStats.UNSUPPORTED&&previousRx!=android.net.TrafficStats.UNSUPPORTED;
-                receiving=false;
-                if(rateSupported&&previousRx>=0L&&rx>=previousRx&&previousAt>0L&&now>previousAt){
-                    long delta=rx-previousRx;
-                    rateMbps=(delta*8f/(now-previousAt))/1000f;
-                    receiving=delta>1024L;
-                }else rateMbps=0f;
-                previousRx=rx;previousAt=now;blink=!blink;invalidate();
-                mainHandler.postDelayed(this,1000L);
+
+    private void addHomeNetworkPanel(LinearLayout panel,int accent){
+        panel.setGravity(Gravity.CENTER_VERTICAL);
+        panel.setPadding(dp(12),dp(7),dp(12),dp(7));
+        GradientDrawable panelBg=bg(PANEL,16);panelBg.setStroke(dp(1),accent);panel.setBackground(panelBg);
+        TextView title=text("RÉSEAU EN DIRECT",9,MUTED,true);title.setLetterSpacing(.10f);
+        panel.addView(title,new LinearLayout.LayoutParams(-1,dp(17)));
+        LinearLayout meter=row();meter.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams meterParams=new LinearLayout.LayoutParams(-1,dp(38));meterParams.topMargin=dp(2);panel.addView(meter,meterParams);
+        ArrayList<View> bars=new ArrayList<>();
+        for(int i=0;i<5;i++){View bar=new View(this);LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(dp(7),dp(8+i*5));bp.rightMargin=dp(4);bp.gravity=Gravity.BOTTOM;meter.addView(bar,bp);bars.add(bar);}
+        TextView percent=text("--%",16,Color.WHITE,true);percent.setGravity(Gravity.CENTER_VERTICAL|Gravity.RIGHT);
+        LinearLayout.LayoutParams percentParams=new LinearLayout.LayoutParams(0,-1,1f);meter.addView(percent,percentParams);
+        LinearLayout stateRow=row();stateRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView dot=text("●",9,0xFF54D889,true);stateRow.addView(dot,new LinearLayout.LayoutParams(dp(15),dp(19)));
+        TextView quality=text("MESURE DU RÉSEAU…",9,MUTED,true);quality.setSingleLine(true);stateRow.addView(quality,new LinearLayout.LayoutParams(0,dp(19),1f));
+        panel.addView(stateRow,new LinearLayout.LayoutParams(-1,dp(20)));
+        LinearLayout rateRow=row();rateRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView flow=text("↓ FLUX APP",8,MUTED,true);rateRow.addView(flow,new LinearLayout.LayoutParams(0,dp(19),1f));
+        TextView rate=text("0,00 Mb/s",10,Color.WHITE,true);rate.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);rateRow.addView(rate,new LinearLayout.LayoutParams(-2,dp(19)));
+        panel.addView(rateRow,new LinearLayout.LayoutParams(-1,dp(19)));
+        final long[] previousRx={android.net.TrafficStats.getUidRxBytes(android.os.Process.myUid())};
+        final long[] previousAt={SystemClock.elapsedRealtime()};
+        Runnable refresh=new Runnable(){@Override public void run(){
+            if(!panel.isAttachedToWindow())return;
+            boolean connected=isNetworkConnected();int signal=getWifiSignalPercent();
+            long now=SystemClock.elapsedRealtime(),rx=android.net.TrafficStats.getUidRxBytes(android.os.Process.myUid());
+            boolean supported=rx!=android.net.TrafficStats.UNSUPPORTED&&previousRx[0]!=android.net.TrafficStats.UNSUPPORTED;
+            long delta=0L;float mbps=0f;
+            if(supported&&previousRx[0]>=0L&&rx>=previousRx[0]&&previousAt[0]>0L&&now>previousAt[0]){
+                delta=rx-previousRx[0];mbps=(delta*8f/(now-previousAt[0]))/1000f;
             }
-        };
-        SatelliteSignalArt(){super(MainActivity.this);setWillNotDraw(false);}
-        @Override protected void onAttachedToWindow(){super.onAttachedToWindow();previousRx=android.net.TrafficStats.getUidRxBytes(android.os.Process.myUid());previousAt=SystemClock.elapsedRealtime();mainHandler.removeCallbacks(refresh);refresh.run();}
-        @Override protected void onDetachedFromWindow(){mainHandler.removeCallbacks(refresh);super.onDetachedFromWindow();}
-        @Override protected void onDraw(Canvas canvas){
-            super.onDraw(canvas);
-            float w=getWidth(),h=getHeight();if(w<=0||h<=0)return;
-            int signalColor=connected?(signal>=0?networkQualityColor(signal,ACCENT):ACCENT):0xFFFF5A55;
-            // Dessin autonome d'une parabole : aucun logo ni lettrage de marque dans ce bloc.
-            paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(5));paint.setStrokeCap(Paint.Cap.ROUND);paint.setColor(0xFFD6C5A6);
-            Path dish=new Path();dish.moveTo(w*.18f,h*.29f);dish.cubicTo(w*.12f,h*.48f,w*.28f,h*.64f,w*.49f,h*.59f);canvas.drawPath(dish,paint);
-            paint.setStyle(Paint.Style.FILL);paint.setColor(0xFF9B8768);
-            canvas.drawCircle(w*.18f,h*.29f,dp(3),paint);canvas.drawCircle(w*.49f,h*.59f,dp(3),paint);
-            paint.setStrokeWidth(dp(2));paint.setColor(0xFFB7A17E);canvas.drawLine(w*.33f,h*.47f,w*.65f,h*.30f,paint);
-            canvas.drawLine(w*.65f,h*.30f,w*.70f,h*.34f,paint);
-            canvas.drawCircle(w*.71f,h*.34f,dp(4),paint);
-            paint.setStyle(Paint.Style.FILL);
-            // Cinq barres au niveau de la tête de réception.
-            float baseX=w*.76f,baseY=h*.43f,barW=dp(5),gap=dp(3);
-            int activeBars=signal<0?(connected?3:0):Math.max(0,Math.min(5,(signal+19)/20));
-            paint.setStyle(Paint.Style.FILL);
-            for(int i=0;i<5;i++){
-                float barH=dp(7+i*4),x=baseX+i*(barW+gap);
-                paint.setColor(connected&&i<activeBars?signalColor:0xFF514B43);
-                canvas.drawRoundRect(x,baseY-barH,x+barW,baseY,dp(2),dp(2),paint);
-            }
-            // Pulsing lock indicator.
-            paint.setColor(connected?0xFF54D889:0xFFFF5A55);
-            paint.setAlpha(blink?255:90);
-            canvas.drawCircle(w*.91f,h*.19f,dp(4),paint);paint.setAlpha(255);
-            paint.setTextAlign(Paint.Align.CENTER);
-            paint.setTypeface(Typeface.create(Typeface.DEFAULT,Typeface.BOLD));
-            paint.setTextSize(dp(9));paint.setColor(signalColor);
-            String quality=!connected?"HORS LIGNE":(signal>=0?networkQualityLabel(signal):"CONNECTÉ • QUALITÉ INCONNUE");
-            canvas.drawText(quality,w*.50f,h*.76f,paint);
-            paint.setTextSize(dp(8));paint.setColor(MUTED);
-            String rate=!connected?"VÉRIFIEZ LE RÉSEAU":(!rateSupported?"DÉBIT APP • NON DISPONIBLE":(receiving?String.format(Locale.getDefault(),"REÇU  %.2f Mb/s",rateMbps):"EN ATTENTE • 0,00 Mb/s"));
-            canvas.drawText(rate,w*.50f,h*.90f,paint);
-        }
+            previousRx[0]=rx;previousAt[0]=now;
+            int color=!connected?0xFFFF5555:(signal>=0?networkQualityColor(signal,accent):0xFF54D889);
+            int filled=signal>=0?Math.max(0,Math.min(5,(signal+19)/20)):0;
+            for(int i=0;i<bars.size();i++)bars.get(i).setBackground(bg(connected&&i<filled?color:0xFF41464F,4));
+            percent.setText(signal>=0?signal+"%":"--%");
+            quality.setText(!connected?"HORS LIGNE":(signal>=0?networkQualityLabel(signal):"CONNECTÉ"));
+            quality.setTextColor(color);dot.setTextColor(color);
+            flow.setText(!connected?"FLUX INACTIF":(delta>0L?"RÉCEPTION ACTIVE":"EN ATTENTE"));
+            rate.setText(!supported?"N/D":String.format(Locale.FRANCE,"%.2f Mb/s",mbps));
+            mainHandler.postDelayed(this,1000L);
+        }};
+        panel.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
+            public void onViewAttachedToWindow(View view){previousRx[0]=android.net.TrafficStats.getUidRxBytes(android.os.Process.myUid());previousAt[0]=SystemClock.elapsedRealtime();mainHandler.removeCallbacks(refresh);refresh.run();}
+            public void onViewDetachedFromWindow(View view){mainHandler.removeCallbacks(refresh);}
+        });
+        if(panel.isAttachedToWindow())refresh.run();
     }
+
     private String weatherCodeEmoji(int code){
         if(code==0)return "☀️";
         if(code<=3)return "🌤️";
@@ -1938,8 +1924,7 @@ private boolean matchesAny(String value,String... terms){
         TextView headline=text("Votre grand écran, autrement.",21,Color.WHITE,true);headline.setMaxLines(1);headline.setEllipsize(android.text.TextUtils.TruncateAt.END);LinearLayout.LayoutParams htp=new LinearLayout.LayoutParams(-1,dp(34));htp.topMargin=dp(5);copy.addView(headline,htp);
         TextView hint=text("DIRECT  •  CINÉMA  •  DÉCOUVERTES",10,MUTED,true);hint.setLetterSpacing(.06f);copy.addView(hint);
         TextView live=text("▶   REGARDER",11,BG,true);live.setGravity(Gravity.CENTER);live.setBackground(bg(ACCENT,12));live.setFocusable(true);live.setClickable(true);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(146),dp(40));lp.topMargin=dp(12);copy.addView(live,lp);live.setOnClickListener(v->navigateTo("TV EN DIRECT"));live.setOnFocusChangeListener((v,f)->stylePlayerButton((TextView)v,f));
-        FrameLayout artFrame=new FrameLayout(this);GradientDrawable artBg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{CARD,PANEL,BG});artBg.setCornerRadius(dp(18));artBg.setStroke(dp(1),ACCENT);artFrame.setBackground(artBg);LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(dp(154),-1);ap.leftMargin=dp(14);hero.addView(artFrame,ap);
-        artFrame.setContentDescription("Illustration simple de parabole avec indicateur de réception réseau");SatelliteSignalArt art=new SatelliteSignalArt();artFrame.addView(art,new FrameLayout.LayoutParams(-1,-1));
+        LinearLayout networkPanel=column();LinearLayout.LayoutParams networkParams=new LinearLayout.LayoutParams(dp(218),-1);networkParams.leftMargin=dp(14);hero.addView(networkPanel,networkParams);addHomeNetworkPanel(networkPanel,ACCENT);
         if(search!=null)search.setNextFocusDownId(live.getId());
         TextView q=text("✦   EXPLORER",11,CYAN,true);q.setLetterSpacing(.12f);q.setPadding(dp(2),dp(3),0,dp(7));list.addView(q,new LinearLayout.LayoutParams(-1,dp(31)));
         LinearLayout grid=column();list.addView(grid,new LinearLayout.LayoutParams(-1,-2));String[][] quick=homeQuickCategories();int cols=appearanceGridColumns(),h=appearanceTileHeight(88),index=0;LinearLayout line=null;View previous=null;ArrayList<View> tiles=new ArrayList<>();
@@ -3031,6 +3016,28 @@ private boolean matchesAny(String value,String... terms){
             "scan();return true;})()";
         try{view.evaluateJavascript(script,null);}catch(RuntimeException error){android.util.Log.w("MTv-WebView","Ad/video helper injection skipped",error);}
     }
+
+    private void installBraflixAdGuard(WebView view){
+        if(view==null)return;
+        final String script="(function(){"+
+            "var d=document;if(!d||!d.documentElement||window.__mtvBraflixGuard)return;window.__mtvBraflixGuard=true;"+
+            "var lastGesture=0;d.addEventListener('pointerdown',function(e){if(e&&e.isTrusted)lastGesture=Date.now();},true);"+
+            "var nativeOpen=window.open;window.open=function(){if(Date.now()-lastGesture>1400)return null;return nativeOpen?nativeOpen.apply(window,arguments):null;};"+
+            "function visible(e){var r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>70&&r.height>45&&s.display!=='none'&&s.visibility!=='hidden'&&Number(s.opacity||1)>.02;}"+
+            "function scan(){try{var nodes=d.querySelectorAll('iframe,[role=dialog],[aria-modal=true],[id*=popup i],[class*=popup i],[id*=popunder i],[class*=popunder i],[id*=advert i],[class*=advert i],[id*=ad-overlay i],[class*=ad-overlay i],[id*=interstitial i],[class*=interstitial i]');"+
+            "for(var i=0;i<nodes.length;i++){var e=nodes[i];if(!visible(e)||e.getAttribute('data-mtv-braflix-hidden')==='1'||e.matches('video')||e.querySelector('video'))continue;"+
+            "var r=e.getBoundingClientRect(),s=getComputedStyle(e),id=((e.id||'')+' '+(typeof e.className==='string'?e.className:'')).toLowerCase(),txt=((e.innerText||e.textContent||'').slice(0,500)).toLowerCase();"+
+            "if(/player|video|stream|movie|content-frame/.test(id))continue;"+
+            "var floating=s.position==='fixed'||s.position==='sticky'||parseInt(s.zIndex||'0',10)>=100;"+
+            "var adLike=/advert|publicit|sponsor|popunder|popup|interstitial|ad-overlay|banner|promo|casino|bonus|reward/.test(id+' '+txt);"+
+            "if(floating&&adLike&&r.width*r.height>7000){e.setAttribute('data-mtv-braflix-hidden','1');e.style.setProperty('display','none','important');e.style.setProperty('visibility','hidden','important');e.style.setProperty('pointer-events','none','important');}}"+
+            "}catch(ignore){}}"+
+            "var queued=false;var mo=new MutationObserver(function(){if(queued)return;queued=true;setTimeout(function(){queued=false;scan();},350);});"+
+            "mo.observe(d.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','aria-hidden']});scan();"+
+            "})()";
+        try{view.evaluateJavascript(script,null);}catch(RuntimeException error){android.util.Log.w("MTv-WebView","Braflix ad guard skipped",error);}
+    }
+
     private void controlWebMedia(int keyCode){
         final WebView target=mtvWebView;
         if(target==null||!isWebSection(section))return;
@@ -3054,8 +3061,23 @@ private boolean matchesAny(String value,String... terms){
             "}catch(e){return 'error';}})()";
         try{target.evaluateJavascript(script,null);}catch(RuntimeException error){android.util.Log.w("MTv-WebView","Remote media command failed",error);}
     }
+    private boolean isBraflixSession(String targetUrl){
+        if(targetUrl==null)return false;
+        try{String host=Uri.parse(targetUrl).getHost();if(host==null)return false;host=host.toLowerCase(Locale.ROOT);return host.equals("braflix.uk")||host.endsWith(".braflix.uk");}
+        catch(RuntimeException ignored){return false;}
+    }
+    private boolean isBraflixAdResource(String requestUrl){
+        if(!isBraflixSession(activeWebUrl)||requestUrl==null)return false;
+        try{
+            Uri uri=Uri.parse(requestUrl);String path=uri.getPath()==null?"":uri.getPath().toLowerCase(Locale.ROOT);
+            String query=uri.getQuery()==null?"":uri.getQuery().toLowerCase(Locale.ROOT);
+            if(path.matches(".*\\.(m3u8|mpd|mp4|m4v|m4s|ts|aac|mp3|m4a|webm|vtt|srt)$"))return false;
+            if(path.matches(".*(?:^|/)(?:ads?|advert|advertising|popunder|popup|interstitial|prebid|banner|sponsor|vast|vpaid)(?:/|\\.|$).*"))return true;
+            return query.contains("adunit=")||query.contains("ad_slot=")||query.contains("popunder=")||query.contains("prebid=")||query.contains("vast=");
+        }catch(RuntimeException ignored){return false;}
+    }
     private boolean isBlockedAdRequest(String requestUrl){
-        return SmartAdBlockEngine.shouldBlock(this,requestUrl);
+        return SmartAdBlockEngine.shouldBlock(this,requestUrl)||isBraflixAdResource(requestUrl);
     }
     private boolean isMitvTelevisionSession(String targetUrl){
         if(!isTelevisionDevice()||targetUrl==null)return false;
@@ -3121,6 +3143,7 @@ private boolean matchesAny(String value,String... terms){
                             // Repere visuel homogène et déplacement du viewport vers le contrôle réellement focalisé.
                             view.evaluateJavascript("(function(){var d=document;if(!d||!d.head)return;var s=d.getElementById('mtv-focus-style');if(!s){s=d.createElement('style');s.id='mtv-focus-style';d.head.appendChild(s);}s.textContent=':focus,:focus-visible{outline:3px solid #FFC84A !important;outline-offset:2px !important;}button:focus,a:focus,[role=button]:focus,[role=menuitem]:focus,input:focus,select:focus,textarea:focus{outline:3px solid #FFC84A !important;}';if(d.__mtvDpad)return;d.__mtvDpad=true;var sel='a,button,[role=button],[role=menuitem],input,select,textarea,[tabindex]';function visible(e){var r=e.getBoundingClientRect(),c=getComputedStyle(e);return r.width>1&&r.height>1&&c.display!=='none'&&c.visibility!=='hidden'&&!e.disabled;}d.addEventListener('keydown',function(ev){var dir={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[ev.key];if(!dir)return;var a=d.activeElement;if(!a||!a.matches||!a.matches(sel)){var all=[].slice.call(d.querySelectorAll(sel)).filter(visible);if(all.length){all[0].focus();ev.preventDefault();ev.stopPropagation();}return;}var ar=a.getBoundingClientRect(),ax=ar.left+ar.width/2,ay=ar.top+ar.height/2,best=null,score=1e12;[].slice.call(d.querySelectorAll(sel)).forEach(function(e){if(e===a||!visible(e))return;var r=e.getBoundingClientRect(),dx=r.left+r.width/2-ax,dy=r.top+r.height/2-ay,forward=dx*dir[0]+dy*dir[1];if(forward<=4)return;var cross=Math.abs(dx*dir[1]-dy*dir[0]),v=forward+cross*2.8;if(v<score){score=v;best=e;}});if(best){best.focus();best.scrollIntoView({block:'nearest',inline:'nearest'});ev.preventDefault();ev.stopPropagation();}},true);})()",null);
                             installWebAdAndVideoControls(view);
+                            if(isBraflixSession(activeWebUrl))installBraflixAdGuard(view);
     
                         }
                         view.requestFocus();
