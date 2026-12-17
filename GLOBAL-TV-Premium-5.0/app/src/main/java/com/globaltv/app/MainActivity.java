@@ -242,7 +242,7 @@ private String[] progressiveSearchTokens=new String[0];
     private Runnable splashTimeoutRunnable;
     private static final int MAX_CATALOG_ITEMS=30000;
     private static final int M3U_INITIAL_CATALOG_ITEMS=27000;
-    private static final int MAX_PROGRESSIVE_CATEGORY_BATCH=40;
+    private static final int MAX_PROGRESSIVE_CATEGORY_BATCH=24;
     private volatile boolean progressiveCategoryScanInFlight=false;
     private volatile String pendingProgressiveCategorySection="";
     private volatile int progressiveCategoryScanGeneration=0;
@@ -1134,7 +1134,7 @@ private void requestProgressiveM3uSearch(String query,String[] tokens,int databa
             try{
                 for(String address:orderedSources){
                     if(player!=null&&player.isPlaying())break;
-                    if(destroyed||scanGeneration!=progressiveCategoryScanGeneration||SystemClock.elapsedRealtime()-scanStartedAt>12000L||found.size()>=Math.min(MAX_PROGRESSIVE_CATEGORY_BATCH,remainingCapacity)||totalChars>=4L*1024L*1024L)break;
+                    if(destroyed||scanGeneration!=progressiveCategoryScanGeneration||SystemClock.elapsedRealtime()-scanStartedAt>4500L||found.size()>=Math.min(MAX_PROGRESSIVE_CATEGORY_BATCH,remainingCapacity)||totalChars>=1536L*1024L)break;
                     HttpURLConnection connection=null;String cursorKey=progressiveCategoryCursorKey(address,targetSection);
                     long initialCursor=prefs.getLong("m3u_initial_cursor_"+key(address),0L);
                     long initialByteCursor=prefs.getLong("m3u_initial_byte_cursor_"+key(address),0L);
@@ -1143,7 +1143,7 @@ private void requestProgressiveM3uSearch(String query,String[] tokens,int databa
                     long safeCursorLines=cursorLines,safeCursorBytes=cursorBytes;boolean reachedEnd=false;int foundBeforeSource=found.size();
                     try{
                         long requestedCursorBytes=cursorBytes;
-                        connection=open(address);connection.setConnectTimeout(6000);connection.setReadTimeout(2000);
+                        connection=open(address);connection.setConnectTimeout(3500);connection.setReadTimeout(1400);
                         if(cursorBytes>0L)connection.setRequestProperty("Range","bytes="+cursorBytes+"-");
                         int code=connection.getResponseCode();
                         if(code==416){if(cursorBytes>initialByteCursor||cursorLines>initialCursor){prefs.edit().putLong(cursorKey,initialCursor).putLong(byteCursorKey,initialByteCursor).remove(progressiveCategoryVersionKey(address,targetSection)).apply();}else if(cursorBytes>0L||cursorLines>0L){prefs.edit().putLong(cursorKey,0L).putLong(byteCursorKey,0L).remove(progressiveCategoryVersionKey(address,targetSection)).apply();}else{prefs.edit().putLong(cursorKey,-1L).putLong(byteCursorKey,-1L).apply();}continue;}
@@ -1161,21 +1161,21 @@ private void requestProgressiveM3uSearch(String query,String[] tokens,int databa
                         try(CountingPlaylistInputStream reader=new CountingPlaylistInputStream(input)){
                             long baseByteOffset=rangeAccepted?cursorBytes:0L;
                             if(!rangeAccepted&&cursorBytes>0L){
-                                while(reader.bytesRead<cursorBytes&&SystemClock.elapsedRealtime()-scanStartedAt<=12000L){long skipped=reader.skip(cursorBytes-reader.bytesRead);if(skipped<=0L){if(reader.read()==-1){reachedEnd=true;break;}}}
+                                while(reader.bytesRead<cursorBytes&&SystemClock.elapsedRealtime()-scanStartedAt<=4500L){long skipped=reader.skip(cursorBytes-reader.bytesRead);if(skipped<=0L){if(reader.read()==-1){reachedEnd=true;break;}}}
                                 if(reader.bytesRead<cursorBytes&&!reachedEnd)continue;
                                 if(reachedEnd){prefs.edit().putLong(cursorKey,-1L).putLong(byteCursorKey,-1L).apply();continue;}
                             }else if(!rangeAccepted&&cursorLines>0L){
                                 long skippedLines=0L;
-                                while(skippedLines<cursorLines&&SystemClock.elapsedRealtime()-scanStartedAt<=12000L){String skipped=readBoundedPlaylistLine(reader);if(skipped==null){reachedEnd=true;break;}skippedLines++;}
+                                while(skippedLines<cursorLines&&SystemClock.elapsedRealtime()-scanStartedAt<=4500L){String skipped=readBoundedPlaylistLine(reader);if(skipped==null){reachedEnd=true;break;}skippedLines++;}
                                 if(skippedLines<cursorLines&&!reachedEnd)continue;
                                 if(reachedEnd){prefs.edit().putLong(cursorKey,-1L).putLong(byteCursorKey,-1L).apply();continue;}
                             }
                             long lineNumber=cursorLines;
                             String line,name=null,group="Autres",logo="",tvgId="",tvgLanguage="";long sourceChars=0L;
-                            while(!reachedEnd&&scanGeneration==progressiveCategoryScanGeneration&&(player==null||!player.isPlaying())&&SystemClock.elapsedRealtime()-scanStartedAt<=12000L&&found.size()-foundBeforeSource<20&&found.size()<Math.min(MAX_PROGRESSIVE_CATEGORY_BATCH,remainingCapacity)){
+                            while(!reachedEnd&&scanGeneration==progressiveCategoryScanGeneration&&(player==null||!player.isPlaying())&&SystemClock.elapsedRealtime()-scanStartedAt<=4500L&&found.size()-foundBeforeSource<20&&found.size()<Math.min(MAX_PROGRESSIVE_CATEGORY_BATCH,remainingCapacity)){
                                 if(destroyed)break;line=readBoundedPlaylistLine(reader);if(line==null){reachedEnd=true;break;}
                                 lineNumber++;long lineSize=line.length()+1L;sourceChars+=lineSize;totalChars+=lineSize;
-                                if(sourceChars>1L*1024L*1024L||totalChars>4L*1024L*1024L)break;
+                                if(sourceChars>512L*1024L||totalChars>1536L*1024L)break;
                                 line=line.trim();if(line.startsWith("\uFEFF"))line=line.substring(1);
                                 if(line.startsWith("#EXTINF:")){
                                     name=line.substring(line.lastIndexOf(',')+1).trim();group="Autres";logo="";tvgId="";tvgLanguage="";
@@ -1797,6 +1797,7 @@ private boolean matchesAny(String value,String... terms){
         private boolean connected=false,blink=false;
         private int signal=-1;
         private float rateMbps=0f;
+        private boolean rateSupported=true,receiving=false;
         private long previousRx=-1L,previousAt=0L;
         private final Runnable refresh=new Runnable(){
             @Override public void run(){
@@ -1805,11 +1806,15 @@ private boolean matchesAny(String value,String... terms){
                 signal=getWifiSignalPercent();
                 long now=SystemClock.elapsedRealtime();
                 long rx=android.net.TrafficStats.getUidRxBytes(android.os.Process.myUid());
-                if(previousRx>=0L&&rx>=previousRx&&previousAt>0L&&now>previousAt)
-                    rateMbps=((rx-previousRx)*8f/(now-previousAt))/1000f;
-                else rateMbps=0f;
+                rateSupported=rx!=android.net.TrafficStats.UNSUPPORTED&&previousRx!=android.net.TrafficStats.UNSUPPORTED;
+                receiving=false;
+                if(rateSupported&&previousRx>=0L&&rx>=previousRx&&previousAt>0L&&now>previousAt){
+                    long delta=rx-previousRx;
+                    rateMbps=(delta*8f/(now-previousAt))/1000f;
+                    receiving=delta>1024L;
+                }else rateMbps=0f;
                 previousRx=rx;previousAt=now;blink=!blink;invalidate();
-                mainHandler.postDelayed(this,1500L);
+                mainHandler.postDelayed(this,1000L);
             }
         };
         SatelliteSignalArt(){super(MainActivity.this);setWillNotDraw(false);}
@@ -1818,21 +1823,28 @@ private boolean matchesAny(String value,String... terms){
         @Override protected void onDraw(Canvas canvas){
             super.onDraw(canvas);
             float w=getWidth(),h=getHeight();if(w<=0||h<=0)return;
-            int signalColor=connected?(signal>=0?networkQualityColor(signal,ACCENT):ACCENT):MUTED;
-            paint.setStyle(Paint.Style.STROKE);paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeJoin(Paint.Join.ROUND);paint.setStrokeWidth(dp(4));paint.setColor(ACCENT);
-            Path bowl=new Path();bowl.moveTo(w*.17f,h*.30f);bowl.quadTo(w*.25f,h*.69f,w*.60f,h*.58f);canvas.drawPath(bowl,paint);
-            paint.setStrokeWidth(dp(3));canvas.drawLine(w*.50f,h*.57f,w*.76f,h*.34f,paint);
-            paint.setStyle(Paint.Style.FILL);paint.setColor(CYAN);canvas.drawCircle(w*.78f,h*.32f,dp(4),paint);
-            for(int i=0;i<4;i++){
-                float barW=dp(5),gap=dp(3),barH=dp(7+i*4),x=w*.65f+i*(barW+gap),bottom=h*.31f;
-                paint.setColor(connected&&signal>=0&&i<Math.max(1,Math.min(4,(signal+24)/25))?signalColor:connected&&signal<0?ACCENT:0xFF55504A);
-                canvas.drawRoundRect(x,bottom-barH,x+barW,bottom,dp(2),dp(2),paint);
+            int signalColor=connected?(signal>=0?networkQualityColor(signal,ACCENT):ACCENT):0xFFFF5A55;
+            // Compact signal head: five illuminated bars, like a receiver locked on the satellite.
+            float baseX=w*.79f,baseY=h*.43f,barW=dp(5),gap=dp(3);
+            int activeBars=signal<0?(connected?3:0):Math.max(0,Math.min(5,(signal+19)/20));
+            paint.setStyle(Paint.Style.FILL);
+            for(int i=0;i<5;i++){
+                float barH=dp(7+i*4),x=baseX+i*(barW+gap);
+                paint.setColor(connected&&i<activeBars?signalColor:0xFF514B43);
+                canvas.drawRoundRect(x,baseY-barH,x+barW,baseY,dp(2),dp(2),paint);
             }
-            paint.setColor(connected?0xFF48D88A:0xFFFF5A55);paint.setAlpha(blink?255:105);canvas.drawCircle(w*.92f,h*.17f,dp(4),paint);paint.setAlpha(255);
-            paint.setTextAlign(Paint.Align.CENTER);paint.setTypeface(Typeface.create(Typeface.DEFAULT,Typeface.BOLD));paint.setTextSize(dp(9));paint.setColor(connected?signalColor:0xFFFF7770);
-            canvas.drawText(connected?(signal>=0?"CONNECTÉ • "+signal+"%":"CONNECTÉ"):"HORS LIGNE",w*.52f,h*.79f,paint);
+            // Pulsing lock indicator.
+            paint.setColor(connected?0xFF54D889:0xFFFF5A55);
+            paint.setAlpha(blink?255:90);
+            canvas.drawCircle(w*.91f,h*.19f,dp(4),paint);paint.setAlpha(255);
+            paint.setTextAlign(Paint.Align.CENTER);
+            paint.setTypeface(Typeface.create(Typeface.DEFAULT,Typeface.BOLD));
+            paint.setTextSize(dp(9));paint.setColor(signalColor);
+            String quality=!connected?"HORS LIGNE":(signal>=0?networkQualityLabel(signal):"CONNECTÉ • QUALITÉ INCONNUE");
+            canvas.drawText(quality,w*.50f,h*.76f,paint);
             paint.setTextSize(dp(8));paint.setColor(MUTED);
-            canvas.drawText(connected?String.format(Locale.getDefault(),"DÉBIT APP  %.2f Mb/s",rateMbps):"VÉRIFIEZ LE RÉSEAU",w*.52f,h*.90f,paint);
+            String rate=!connected?"VÉRIFIEZ LE RÉSEAU":(!rateSupported?"DÉBIT APP • NON DISPONIBLE":(receiving?String.format(Locale.getDefault(),"REÇU  %.2f Mb/s",rateMbps):"EN ATTENTE • 0,00 Mb/s"));
+            canvas.drawText(rate,w*.50f,h*.90f,paint);
         }
     }
     private String weatherCodeEmoji(int code){
@@ -1903,7 +1915,7 @@ private boolean matchesAny(String value,String... terms){
         TextView hint=text("DIRECT  •  CINÉMA  •  DÉCOUVERTES",10,MUTED,true);hint.setLetterSpacing(.06f);copy.addView(hint);
         TextView live=text("▶   REGARDER",11,BG,true);live.setGravity(Gravity.CENTER);live.setBackground(bg(ACCENT,12));live.setFocusable(true);live.setClickable(true);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(146),dp(40));lp.topMargin=dp(12);copy.addView(live,lp);live.setOnClickListener(v->navigateTo("TV EN DIRECT"));live.setOnFocusChangeListener((v,f)->stylePlayerButton((TextView)v,f));
         FrameLayout artFrame=new FrameLayout(this);GradientDrawable artBg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{CARD,PANEL,BG});artBg.setCornerRadius(dp(18));artBg.setStroke(dp(1),ACCENT);artFrame.setBackground(artBg);LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(dp(154),-1);ap.leftMargin=dp(14);hero.addView(artFrame,ap);
-        artFrame.setContentDescription("Antenne satellite : état de connexion et débit réseau");SatelliteSignalArt art=new SatelliteSignalArt();artFrame.addView(art,new FrameLayout.LayoutParams(-1,-1));
+        artFrame.setContentDescription("Logo MTv avec parabole et indicateur réel de connexion");ImageView dishLogo=new ImageView(this);dishLogo.setImageResource(R.drawable.mtv_brand_logo);dishLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);dishLogo.setPadding(dp(4),dp(3),dp(4),dp(23));artFrame.addView(dishLogo,new FrameLayout.LayoutParams(-1,-1));SatelliteSignalArt art=new SatelliteSignalArt();artFrame.addView(art,new FrameLayout.LayoutParams(-1,-1));
         if(search!=null)search.setNextFocusDownId(live.getId());
         TextView q=text("✦   EXPLORER",11,CYAN,true);q.setLetterSpacing(.12f);q.setPadding(dp(2),dp(3),0,dp(7));list.addView(q,new LinearLayout.LayoutParams(-1,dp(31)));
         LinearLayout grid=column();list.addView(grid,new LinearLayout.LayoutParams(-1,-2));String[][] quick=homeQuickCategories();int cols=appearanceGridColumns(),h=appearanceTileHeight(88),index=0;LinearLayout line=null;View previous=null;ArrayList<View> tiles=new ArrayList<>();
