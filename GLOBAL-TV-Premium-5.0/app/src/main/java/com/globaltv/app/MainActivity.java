@@ -1820,25 +1820,25 @@ private void stylePlayerButton(TextView button,boolean focused){
 
 
     private void addHomeNetworkPanel(LinearLayout panel,int accent){
-        panel.setGravity(Gravity.CENTER_VERTICAL);
-        panel.setPadding(dp(12),dp(7),dp(12),dp(7));
-        GradientDrawable panelBg=bg(PANEL,16);panelBg.setStroke(dp(1),accent);panel.setBackground(panelBg);
-        TextView title=text("RÉSEAU EN DIRECT",9,MUTED,true);title.setLetterSpacing(.10f);
-        panel.addView(title,new LinearLayout.LayoutParams(-1,dp(17)));
-        LinearLayout meter=row();meter.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams meterParams=new LinearLayout.LayoutParams(-1,dp(38));meterParams.topMargin=dp(2);panel.addView(meter,meterParams);
+        panel.setGravity(Gravity.CENTER);
+        panel.setPadding(dp(7),dp(5),dp(7),dp(5));
+        GradientDrawable panelBg=bg(PANEL,14);panelBg.setStroke(dp(1),accent);panel.setBackground(panelBg);
+        TextView title=text("RÉSEAU EN DIRECT",9,MUTED,true);title.setLetterSpacing(.07f);title.setGravity(Gravity.CENTER);
+        panel.addView(title,new LinearLayout.LayoutParams(-1,dp(15)));
+        LinearLayout meter=row();meter.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams meterParams=new LinearLayout.LayoutParams(-1,dp(27));panel.addView(meter,meterParams);
         ArrayList<View> bars=new ArrayList<>();
-        for(int i=0;i<5;i++){View bar=new View(this);LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(dp(7),dp(8+i*5));bp.rightMargin=dp(4);bp.gravity=Gravity.BOTTOM;meter.addView(bar,bp);bars.add(bar);}
-        TextView percent=text("--%",16,Color.WHITE,true);percent.setGravity(Gravity.CENTER_VERTICAL|Gravity.RIGHT);
-        LinearLayout.LayoutParams percentParams=new LinearLayout.LayoutParams(0,-1,1f);meter.addView(percent,percentParams);
-        LinearLayout stateRow=row();stateRow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView dot=text("●",9,0xFF54D889,true);stateRow.addView(dot,new LinearLayout.LayoutParams(dp(15),dp(19)));
-        TextView quality=text("MESURE DU RÉSEAU…",9,MUTED,true);quality.setSingleLine(true);stateRow.addView(quality,new LinearLayout.LayoutParams(0,dp(19),1f));
-        panel.addView(stateRow,new LinearLayout.LayoutParams(-1,dp(20)));
-        LinearLayout rateRow=row();rateRow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView flow=text("↓ FLUX APP",8,MUTED,true);rateRow.addView(flow,new LinearLayout.LayoutParams(0,dp(19),1f));
-        TextView rate=text("0,00 Mb/s",10,Color.WHITE,true);rate.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);rateRow.addView(rate,new LinearLayout.LayoutParams(-2,dp(19)));
-        panel.addView(rateRow,new LinearLayout.LayoutParams(-1,dp(19)));
+        for(int i=0;i<5;i++){View bar=new View(this);LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(dp(6),dp(6+i*4));bp.rightMargin=dp(3);bp.gravity=Gravity.BOTTOM;meter.addView(bar,bp);bars.add(bar);}
+        TextView percent=text("--%",13,Color.WHITE,true);percent.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams percentParams=new LinearLayout.LayoutParams(-2,-1);percentParams.leftMargin=dp(5);meter.addView(percent,percentParams);
+        LinearLayout stateRow=row();stateRow.setGravity(Gravity.CENTER);
+        TextView dot=text("●",8,0xFF54D889,true);stateRow.addView(dot,new LinearLayout.LayoutParams(dp(12),dp(16)));
+        TextView quality=text("MESURE DU RÉSEAU…",8,MUTED,true);quality.setSingleLine(true);quality.setGravity(Gravity.CENTER_VERTICAL);stateRow.addView(quality,new LinearLayout.LayoutParams(-2,dp(16)));
+        panel.addView(stateRow,new LinearLayout.LayoutParams(-1,dp(16)));
+        LinearLayout rateRow=row();rateRow.setGravity(Gravity.CENTER);
+        TextView flow=text("↓ FLUX APP",7,MUTED,true);rateRow.addView(flow,new LinearLayout.LayoutParams(0,dp(15),1f));
+        TextView rate=text("0,00 Mb/s",9,Color.WHITE,true);rate.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);rateRow.addView(rate,new LinearLayout.LayoutParams(-2,dp(15)));
+        panel.addView(rateRow,new LinearLayout.LayoutParams(-1,dp(15)));
         final long[] previousRx={android.net.TrafficStats.getUidRxBytes(android.os.Process.myUid())};
         final long[] previousAt={SystemClock.elapsedRealtime()};
         Runnable refresh=new Runnable(){@Override public void run(){
@@ -1935,7 +1935,7 @@ private void stylePlayerButton(TextView button,boolean focused){
         TextView headline=text("Votre grand écran, autrement.",21,Color.WHITE,true);headline.setMaxLines(1);headline.setEllipsize(android.text.TextUtils.TruncateAt.END);LinearLayout.LayoutParams htp=new LinearLayout.LayoutParams(-1,dp(34));htp.topMargin=dp(5);copy.addView(headline,htp);
         TextView hint=text("DIRECT  •  CINÉMA  •  DÉCOUVERTES",10,MUTED,true);hint.setLetterSpacing(.06f);copy.addView(hint);
         TextView live=text("▶   REGARDER",11,BG,true);live.setGravity(Gravity.CENTER);live.setBackground(bg(ACCENT,12));live.setFocusable(true);live.setClickable(true);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(146),dp(40));lp.topMargin=dp(12);copy.addView(live,lp);live.setOnClickListener(v->navigateTo("TV EN DIRECT"));live.setOnFocusChangeListener((v,f)->stylePlayerButton((TextView)v,f));
-        LinearLayout networkPanel=column();LinearLayout.LayoutParams networkParams=new LinearLayout.LayoutParams(dp(218),-1);networkParams.leftMargin=dp(14);hero.addView(networkPanel,networkParams);addHomeNetworkPanel(networkPanel,ACCENT);
+        LinearLayout networkPanel=column();int networkPanelWidth=getResources().getConfiguration().smallestScreenWidthDp<600?dp(142):dp(218);LinearLayout.LayoutParams networkParams=new LinearLayout.LayoutParams(networkPanelWidth,-2);networkParams.leftMargin=dp(10);hero.addView(networkPanel,networkParams);addHomeNetworkPanel(networkPanel,ACCENT);
         if(search!=null)search.setNextFocusDownId(live.getId());
         TextView q=text("✦   EXPLORER",11,CYAN,true);q.setLetterSpacing(.12f);q.setPadding(dp(2),dp(3),0,dp(7));list.addView(q,new LinearLayout.LayoutParams(-1,dp(31)));
         LinearLayout grid=column();list.addView(grid,new LinearLayout.LayoutParams(-1,-2));String[][] quick=homeQuickCategories();int cols=appearanceGridColumns(),h=appearanceTileHeight(88),index=0;LinearLayout line=null;View previous=null;ArrayList<View> tiles=new ArrayList<>();
